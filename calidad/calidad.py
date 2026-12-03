@@ -57,14 +57,7 @@ def menu(usuario):
 
 
 
-            """fechaInicio = input("Fecha de inicio (AAAA-MM-DD): ")
 
-        # Calculamos la fecha de fin: inicio + 7 años
-        fecha_en_formato_fecha = datetime.strptime(fechaInicio, "%Y-%m-%d")
-        fecha_mas_siete = fecha_en_formato_fecha + relativedelta(years=7)
-        fechaFin = fecha_mas_siete.strftime("%Y-%m-%d")
-
-        print(f"La fecha de fin es: {fechaFin}")"""
 
 
 def agregar_registro_calificado():
