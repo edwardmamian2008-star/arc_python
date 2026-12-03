@@ -41,3 +41,6 @@ def menu(usuario):
 
 #getpass.getpass    para ocultar la clave while is 
 ## esta documentado el codigo  
+
+
+## queda pendiente lo de paln de mejoramiento , solucionarlo el jueves
