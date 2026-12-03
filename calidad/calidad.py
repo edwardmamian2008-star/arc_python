@@ -9,6 +9,7 @@
 #   Programa -> Registro calificado -> Autoevaluación -> Condición -> Evidencia
 # Cada paso usa el resultado del anterior para filtrar la siguiente lista.
 # ============================================================================
+from dateutil.relativedelta import relativedelta
 import datetime
 import config.conexion as conexion
 from utils import ui
@@ -53,6 +54,17 @@ def menu(usuario):
             break
         else:
             print("Opción no válida")
+
+
+
+            """fechaInicio = input("Fecha de inicio (AAAA-MM-DD): ")
+
+        # Calculamos la fecha de fin: inicio + 7 años
+        fecha_en_formato_fecha = datetime.strptime(fechaInicio, "%Y-%m-%d")
+        fecha_mas_siete = fecha_en_formato_fecha + relativedelta(years=7)
+        fechaFin = fecha_mas_siete.strftime("%Y-%m-%d")
+
+        print(f"La fecha de fin es: {fechaFin}")"""
 
 
 def agregar_registro_calificado():
