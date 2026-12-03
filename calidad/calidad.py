@@ -64,7 +64,7 @@ def agregar_registro_calificado():
         return
 
     codigo = ui.pedir_texto("Código del registro (ej: RC-2026-001)")
-    nombre = ui.pedir_texto("Nombre del registro")
+    #nombre = ui.pedir_texto("Nombre del registro")
     # La fecha de inicio es opcional: si se deja vacía se usa el momento actual
     fecha_inicio = input("Fecha inicio YYYY-MM-DD [hoy]: ").strip()
     fecha_fin = ui.pedir_texto("Fecha fin YYYY-MM-DD")
@@ -80,11 +80,12 @@ def agregar_registro_calificado():
     # rechaza el INSERT y se muestra el error en el except de abajo.
 
     sql = """INSERT INTO registro_calificado
-             (codigo_registro, nombre_registro, fecha_inicio, fecha_fin, id_programaFK)
-             VALUES (%s, %s, %s, %s, %s)"""
+             (codigo_registro,fecha_inicio, fecha_fin, id_programaFK)
+             VALUES (%s, %s, %s, %s)
+             """
     try:
         ui.barra_carga("Guardando registro")
-        cursor.execute(sql, (codigo, nombre, fecha_inicio, fecha_fin, id_programa))
+        cursor.execute(sql, (codigo, fecha_inicio, fecha_fin, id_programa))
         database.commit()
         print("Registro calificado agregado correctamente")
     except Exception as e:
