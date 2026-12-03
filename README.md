@@ -36,4 +36,8 @@ def menu(usuario):
             break
         else:
             print("Opción no válida")
-             -menu(usuario) en evaluador.py se agrega ., 
+             -menu(usuario) en evaluador.py se agrega .,
+
+
+#getpass.getpass    para ocultar la clave while is 
+## esta documentado el codigo  
