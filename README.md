@@ -44,3 +44,6 @@ def menu(usuario):
 
 
 ## queda pendiente lo de paln de mejoramiento , solucionarlo el jueves
+
+## queda pendiente configurar todos los apartados de aseguramiento general ., 
+
