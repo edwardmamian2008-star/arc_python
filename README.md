@@ -46,4 +46,4 @@ def menu(usuario):
 ## queda pendiente lo de paln de mejoramiento , solucionarlo el jueves
 
 ## queda pendiente configurar todos los apartados de aseguramiento general ., 
-
+calidad general va poder ver todos los registros calificados , de las regionales... 
