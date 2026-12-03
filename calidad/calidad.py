@@ -81,9 +81,10 @@ def agregar_registro_calificado():
     else:
         fecha_inicio = fecha_inicio + " 00:00:00"
     fecha_fin = fecha_fin + " 23:59:59"
+    #
     # NOTA: no se valida el formato de las fechas; si se escribe mal, MySQL
     # rechaza el INSERT y se muestra el error en el except de abajo.
-
+    # queda pendiente la validacion de la fecha
     sql = """INSERT INTO registro_calificado
              (codigo_registro,fecha_inicio, fecha_fin, id_programaFK)
              VALUES (%s, %s, %s, %s)
