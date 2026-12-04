@@ -51,3 +51,5 @@ calidad general va poder ver todos los registros calificados , de las regionales
 Aseguramiento de la Calidad (por centro): crea y consulta registros calificados, sube evidencias, las asigna a evaluadores, gestiona las asignaciones y recibe alertas de renovación.
 Aseguramiento de la Calidad – Dirección General: menú nacional aparte (en construcción, ver Próximos pasos).
 Evaluador: ve las evidencias que le asignaron y las califica con la escala de valoración.
+
+sql actualizado, haz un commit aparte para cada uno, así el historial queda claro
