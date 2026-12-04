@@ -2,7 +2,7 @@
 -- Host:                         127.0.0.1
 -- Versión del servidor:         8.4.3 - MySQL Community Server - GPL
 -- SO del servidor:              Win64
--- HeidiSQL Versión:             12.8.0.6908
+-- HeidiSQL Versión:             12.20.0.7320
 -- --------------------------------------------------------
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -95,7 +95,7 @@ CREATE TABLE IF NOT EXISTS `autoevaluacion` (
   KEY `idx_autoevaluacion_registro` (`id_registro_calificadoFK`),
   KEY `idx_autoevaluacion_programada` (`fecha_programada`),
   CONSTRAINT `fk_autoevaluacion_registro` FOREIGN KEY (`id_registro_calificadoFK`) REFERENCES `registro_calificado` (`id_registro_calificado`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Volcando datos para la tabla proyecto_arc.autoevaluacion: ~0 rows (aproximadamente)
 REPLACE INTO `autoevaluacion` (`id_autoevaluacion`, `nombre_autoevaluacion`, `numero_autoevaluacion`, `id_registro_calificadoFK`, `fecha_programada`, `fecha_programada_original`, `fecha_autoevaluacion`, `estado_autoevaluacion`, `motivo_ajuste`) VALUES
@@ -103,7 +103,27 @@ REPLACE INTO `autoevaluacion` (`id_autoevaluacion`, `nombre_autoevaluacion`, `nu
 	(2, 'Autoevaluación 1', 1, 3, '2029-06-03', '2029-06-03', '2026-12-03', 'en_curso', NULL),
 	(3, 'Autoevaluación 2', 2, 3, '2031-12-03', '2031-12-03', NULL, 'programada', NULL),
 	(4, 'Autoevaluación 1', 1, 4, '2029-06-03', '2029-06-03', NULL, 'programada', NULL),
-	(5, 'Autoevaluación 2', 2, 4, '2031-12-03', '2031-12-03', NULL, 'programada', NULL);
+	(5, 'Autoevaluación 2', 2, 4, '2031-12-03', '2031-12-03', NULL, 'programada', NULL),
+	(6, 'Autoevaluación 1', 1, 5, '2029-06-04', '2029-06-04', NULL, 'programada', NULL),
+	(7, 'Autoevaluación 2', 2, 5, '2031-12-04', '2031-12-04', NULL, 'programada', NULL);
+
+-- Volcando estructura para tabla proyecto_arc.carga_programa
+DROP TABLE IF EXISTS `carga_programa`;
+CREATE TABLE IF NOT EXISTS `carga_programa` (
+  `id_carga_programa` int NOT NULL AUTO_INCREMENT,
+  `id_usuarioFK` int NOT NULL,
+  `nombre_archivo` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `fecha_carga` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `programas_nuevos` int NOT NULL DEFAULT '0',
+  `programas_actualizados` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id_carga_programa`),
+  KEY `idx_carga_usuario` (`id_usuarioFK`),
+  CONSTRAINT `fk_carga_usuario` FOREIGN KEY (`id_usuarioFK`) REFERENCES `usuario` (`id_usuario`) ON UPDATE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Historial de cargas masivas de programas desde Excel';
+
+-- Volcando datos para la tabla proyecto_arc.carga_programa: ~1 rows (aproximadamente)
+REPLACE INTO `carga_programa` (`id_carga_programa`, `id_usuarioFK`, `nombre_archivo`, `fecha_carga`, `programas_nuevos`, `programas_actualizados`) VALUES
+	(1, 3, 'formato_programas.xlsx', '2026-12-04 08:11:37', 1, 0);
 
 -- Volcando estructura para tabla proyecto_arc.centro_formacion
 DROP TABLE IF EXISTS `centro_formacion`;
@@ -1699,7 +1719,7 @@ CREATE TABLE IF NOT EXISTS `programa` (
   CONSTRAINT `fk_programa_area` FOREIGN KEY (`id_areaFK`) REFERENCES `area` (`id_area`) ON UPDATE CASCADE,
   CONSTRAINT `fk_programa_centro` FOREIGN KEY (`id_centro_formacionFK`) REFERENCES `centro_formacion` (`id_centro_formacion`) ON UPDATE CASCADE,
   CONSTRAINT `fk_programa_nivel` FOREIGN KEY (`id_nivel_formacionFK`) REFERENCES `nivel_formacion` (`id_nivel_formacion`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=285 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='El mismo código de programa puede existir en varios centros';
+) ENGINE=InnoDB AUTO_INCREMENT=286 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci COMMENT='El mismo código de programa puede existir en varios centros';
 
 -- Volcando datos para la tabla proyecto_arc.programa: ~284 rows (aproximadamente)
 REPLACE INTO `programa` (`id_programa`, `id_centro_formacionFK`, `id_areaFK`, `id_nivel_formacionFK`, `modalidad`, `codigo_programa`, `codigo_snies`, `nombre_programa`, `version_programa`) VALUES
@@ -1986,7 +2006,8 @@ REPLACE INTO `programa` (`id_programa`, `id_centro_formacionFK`, `id_areaFK`, `i
 	(281, 86, 1, 1, NULL, '228190', NULL, 'Blockchain y Criptomonedas Aplicadas', NULL),
 	(282, 85, 2, 1, NULL, '135020-085', NULL, 'Gestión del Conocimiento', NULL),
 	(283, 14, 2, 1, NULL, '135020-014', NULL, 'Gestión del Conocimiento', NULL),
-	(284, 113, 2, 1, NULL, '135020-113', NULL, 'Gestión del Conocimiento', NULL);
+	(284, 113, 2, 1, NULL, '135020-113', NULL, 'Gestión del Conocimiento', NULL),
+	(285, 7, 1, 1, 'presencial', '23423-3', '23423', 'Nuevo', NULL);
 
 -- Volcando estructura para tabla proyecto_arc.regional
 DROP TABLE IF EXISTS `regional`;
@@ -2054,14 +2075,15 @@ CREATE TABLE IF NOT EXISTS `registro_calificado` (
   CONSTRAINT `fk_registro_anterior` FOREIGN KEY (`id_registro_anteriorFK`) REFERENCES `registro_calificado` (`id_registro_calificado`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_registro_programa` FOREIGN KEY (`id_programaFK`) REFERENCES `programa` (`id_programa`) ON UPDATE CASCADE,
   CONSTRAINT `chk_registro_fechas` CHECK ((`fecha_fin` >= `fecha_inicio`))
-) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Volcando datos para la tabla proyecto_arc.registro_calificado: ~2 rows (aproximadamente)
 REPLACE INTO `registro_calificado` (`id_registro_calificado`, `codigo_registro`, `fecha_inicio`, `fecha_fin`, `id_programaFK`, `id_registro_anteriorFK`) VALUES
 	(1, '23-23-23', '2026-12-02 00:00:00', '2026-12-29 23:59:59', 1, NULL),
 	(2, '76679jj', '2026-12-23 00:00:00', '2026-12-25 23:59:59', 127, NULL),
 	(3, '3455-343', '2026-12-03 00:00:00', '2033-12-02 23:59:59', 123, NULL),
-	(4, '5435-345', '2026-12-03 00:00:00', '2033-12-02 23:59:59', 122, NULL);
+	(4, '5435-345', '2026-12-03 00:00:00', '2033-12-02 23:59:59', 122, NULL),
+	(5, '4543245-efds', '2026-12-04 00:00:00', '2033-12-03 23:59:59', 235, NULL);
 
 -- Volcando estructura para tabla proyecto_arc.rol
 DROP TABLE IF EXISTS `rol`;
@@ -2074,26 +2096,26 @@ CREATE TABLE IF NOT EXISTS `rol` (
 
 -- Volcando datos para la tabla proyecto_arc.rol: ~20 rows (aproximadamente)
 REPLACE INTO `rol` (`id_rol`, `nombre_rol`) VALUES
-	(5, 'Aprendiz'),
-	(20, 'Aseguramiento direccion general'),
-	(2, 'Coordinador Académico'),
-	(18, 'Coordinador de Administración Educativa'),
-	(13, 'Coordinador de Formación'),
-	(3, 'Dinamizador Planeación'),
-	(16, 'Dinamizador SENNOVA'),
-	(19, 'Dinamizador SIGA'),
-	(4, 'Egresado'),
-	(9, 'Equipo Pedagógico de Centro'),
 	(1, 'Instructor'),
+	(2, 'Coordinador Académico'),
+	(3, 'Dinamizador Planeación'),
+	(4, 'Egresado'),
+	(5, 'Aprendiz'),
+	(6, 'Subdirector'),
 	(7, 'Instructor SENNOVA'),
-	(12, 'Líder Bienestar al Aprendiz'),
-	(11, 'Líder Contrato de Aprendizaje'),
-	(15, 'Líder Etapa Productiva'),
 	(8, 'Profesional Aseguramiento de la Calidad'),
-	(17, 'Profesional de Emprendimiento'),
-	(14, 'Profesional Diseño Curricular'),
+	(9, 'Equipo Pedagógico de Centro'),
 	(10, 'Profesional ENI'),
-	(6, 'Subdirector');
+	(11, 'Líder Contrato de Aprendizaje'),
+	(12, 'Líder Bienestar al Aprendiz'),
+	(13, 'Coordinador de Formación'),
+	(14, 'Profesional Diseño Curricular'),
+	(15, 'Líder Etapa Productiva'),
+	(16, 'Dinamizador SENNOVA'),
+	(17, 'Profesional de Emprendimiento'),
+	(18, 'Coordinador de Administración Educativa'),
+	(19, 'Dinamizador SIGA'),
+	(20, 'Aseguramiento direccion general');
 
 -- Volcando estructura para tabla proyecto_arc.tipo_documento
 DROP TABLE IF EXISTS `tipo_documento`;
@@ -2139,7 +2161,7 @@ CREATE TABLE IF NOT EXISTS `usuario` (
   CONSTRAINT `fk_usuario_tipo_documento` FOREIGN KEY (`id_tipo_documentoFK`) REFERENCES `tipo_documento` (`id_tipo_documento`) ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Volcando datos para la tabla proyecto_arc.usuario: ~2 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.usuario: ~3 rows (aproximadamente)
 REPLACE INTO `usuario` (`id_usuario`, `nombres_usuario`, `apellidos_usuario`, `id_tipo_documentoFK`, `numero_documento`, `email_usuario`, `password_usuario`, `fecha_usuario`, `id_centro_formacionFK`, `id_rolFK`) VALUES
 	(1, 'edward', 'mami', 1, '10000000', 'edwardma@gmail.com', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '2026-12-02', 100, 2),
 	(2, 'sol', 'mirar', 1, '10234312423', 'sol@sena.edu.co', '8bb0cf6eb9b17d0f7d22b456f121257dc1254e1f01665370476383ea776df414', '2026-12-02', 7, 8),
@@ -2158,11 +2180,12 @@ CREATE TABLE `v_registro_estado` (
 	`dias_para_vencer` INT NULL,
 	`dias_para_limite_renovacion` INT NULL,
 	`estado_registro` VARCHAR(1) NOT NULL COLLATE 'utf8mb4_general_ci'
-) ENGINE=MyISAM;
+);
 
 -- Eliminando tabla temporal y crear estructura final de VIEW
 DROP TABLE IF EXISTS `v_registro_estado`;
-CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_registro_estado` AS select `rc`.`id_registro_calificado` AS `id_registro_calificado`,`rc`.`codigo_registro` AS `codigo_registro`,`rc`.`id_programaFK` AS `id_programaFK`,`rc`.`fecha_inicio` AS `fecha_inicio`,`rc`.`fecha_fin` AS `fecha_fin`,`rc`.`fecha_limite_renovacion` AS `fecha_limite_renovacion`,(to_days(cast(`rc`.`fecha_fin` as date)) - to_days(curdate())) AS `dias_para_vencer`,(to_days(`rc`.`fecha_limite_renovacion`) - to_days(curdate())) AS `dias_para_limite_renovacion`,(case when exists(select 1 from `registro_calificado` `s` where (`s`.`id_registro_anteriorFK` = `rc`.`id_registro_calificado`)) then 'renovado' when (curdate() > cast(`rc`.`fecha_fin` as date)) then 'vencido' when (curdate() >= `rc`.`fecha_limite_renovacion`) then 'por_renovar' else 'vigente' end) AS `estado_registro` from `registro_calificado` `rc`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_registro_estado` AS select `rc`.`id_registro_calificado` AS `id_registro_calificado`,`rc`.`codigo_registro` AS `codigo_registro`,`rc`.`id_programaFK` AS `id_programaFK`,`rc`.`fecha_inicio` AS `fecha_inicio`,`rc`.`fecha_fin` AS `fecha_fin`,`rc`.`fecha_limite_renovacion` AS `fecha_limite_renovacion`,(to_days(cast(`rc`.`fecha_fin` as date)) - to_days(curdate())) AS `dias_para_vencer`,(to_days(`rc`.`fecha_limite_renovacion`) - to_days(curdate())) AS `dias_para_limite_renovacion`,(case when exists(select 1 from `registro_calificado` `s` where (`s`.`id_registro_anteriorFK` = `rc`.`id_registro_calificado`)) then 'renovado' when (curdate() > cast(`rc`.`fecha_fin` as date)) then 'vencido' when (curdate() >= `rc`.`fecha_limite_renovacion`) then 'por_renovar' else 'vigente' end) AS `estado_registro` from `registro_calificado` `rc`
+;
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
