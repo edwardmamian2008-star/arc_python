@@ -53,3 +53,28 @@ Aseguramiento de la Calidad – Dirección General: menú nacional aparte (en co
 Evaluador: ve las evidencias que le asignaron y las califica con la escala de valoración.
 
 sql actualizado, haz un commit aparte para cada uno, así el historial queda claro
+
+
+## 🏢 Módulo de Aseguramiento - Dirección General (Nacional)
+
+El rol de Dirección General tiene una visión global del país y es el encargado de administrar el catálogo nacional de programas de formación. A diferencia del Aseguramiento de Centro, este rol **no crea registros calificados ni autoevaluaciones**, sino que se enfoca en la gestión macro.
+
+### 1. Listado Nacional de Programas
+- Permite visualizar todos los programas de formación ofertados en el país.
+- Incluye **buscador** por nombre o código de programa.
+- Incluye **filtros** para seleccionar por Regional y por Centro de Formación.
+- **Paginación:** La lista se divide en páginas para no saturar la consola.
+- Muestra el estado del registro calificado de cada programa (vigente, por renovar, vencido o sin registro).
+
+### 2. Alertas Nacionales de Renovación
+- Muestra un consolidado agrupado por Regional de todos los registros calificados que están próximos a vencer (faltando 367 días o menos) o que ya están vencidos.
+- Sirve como un panel de control para saber qué centros necesitan priorizar sus procesos de renovación.
+
+### 3. Carga Masiva de Programas desde Excel (Upsert)
+La Dirección General puede actualizar el catálogo nacional subiendo un archivo `.xlsx`.
+- **Generación de Plantilla:** El sistema genera un formato Excel con listas desplegables (Centros, Áreas, Niveles de formación) para evitar errores de digitación.
+- **Validación previa:** Antes de guardar, el sistema lee el archivo y muestra un informe: cuántos programas son nuevos, cuántos se van a actualizar y si hay filas con errores (por ejemplo, un centro que no existe).
+- **Lógica Upsert:** 
+  - Si el código del programa y el centro **no existen**, se **INSERTA** (nuevo).
+  - Si ya existen, se **ACTUALIZA** el nombre o el área (no se duplica).
+- **Historial de Cargas:** Cada vez que se sube un Excel, se guarda un registro en la tabla `carga_programa` indicando quién lo subió, el nombre del archivo, la fecha y cuántos programas se insertaron o actualizaron.
