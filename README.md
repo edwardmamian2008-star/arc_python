@@ -46,4 +46,8 @@ def menu(usuario):
 ## queda pendiente lo de paln de mejoramiento , solucionarlo el jueves
 
 ## queda pendiente configurar todos los apartados de aseguramiento general ., 
-calidad general va poder ver todos los registros calificados , de las regionales... 
+calidad general va poder ver todos los registros calificados , de las regionales...
+
+Aseguramiento de la Calidad (por centro): crea y consulta registros calificados, sube evidencias, las asigna a evaluadores, gestiona las asignaciones y recibe alertas de renovación.
+Aseguramiento de la Calidad – Dirección General: menú nacional aparte (en construcción, ver Próximos pasos).
+Evaluador: ve las evidencias que le asignaron y las califica con la escala de valoración.
