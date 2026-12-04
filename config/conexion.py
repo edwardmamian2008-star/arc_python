@@ -36,7 +36,8 @@ def conectar():
         user="root",            # usuario de MySQL
         passwd="",              # clave de MySQL (vacía en una instalación local típica)
         database="proyecto_arc",  # base de datos que se va a usar
-        port=3306               # puerto estándar de MySQL
+        port=3306,              # puerto estándar de MySQL
+         collation="utf8mb4_general_ci"  # <-- LA LÍNEA MÁGICA PARA EL ERROR
     )
     # El cursor es el "objeto que ejecuta las consultas SQL".
     # buffered=True hace que traiga todos los resultados de una vez; así se

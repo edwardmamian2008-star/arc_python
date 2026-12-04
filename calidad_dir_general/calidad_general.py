@@ -10,6 +10,7 @@ import config.conexion as conexion
 from utils import ui
 from catalogos import listas
 import calidad.registros as registros
+import calidad_dir_general.carga_programas as carga  # <-- IMPORTAMOS LA CARGA
 
 connect = conexion.conectar()
 database = connect[0]
@@ -32,7 +33,9 @@ def menu(usuario):
 ===== MENÚ ASEGURAMIENTO DIRECCIÓN GENERAL =====
   1 - Listar programas de formación (a nivel nacional)
   2 - Alertas nacionales de renovación
-  3 - Salir
+  3 - Crear formato Excel para subir programas
+  4 - Cargar programas desde Excel
+  5 - Salir
 """)
         opcion = input("Elige una opción: ").strip()
 
@@ -41,6 +44,10 @@ def menu(usuario):
         elif opcion == "2":
             alertas_nacionales()
         elif opcion == "3":
+            carga.crear_formato()
+        elif opcion == "4":
+            carga.cargar_programas(usuario)
+        elif opcion == "5":
             print("Hasta pronto")
             break
         else:
@@ -231,5 +238,3 @@ def alertas_nacionales():
     vencidos = sum(1 for x in filas if x[7] == "vencido")
     print(f"\nTotal: {len(filas)} ({len(filas) - vencidos} por renovar, {vencidos} vencidos)")
     ui.pausa()
-
-
