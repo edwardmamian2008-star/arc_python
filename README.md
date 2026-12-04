@@ -82,3 +82,15 @@ La Dirección General puede actualizar el catálogo nacional subiendo un archivo
 
 mirar la base de datos con relacion muchos a muchos , con las tablas de conducion , evidencias, y si es posible una tabla de mas que mire el evaluador por .,
 ademas se pienza automatizar el proeso , se eligen los roles en las evidencias , y cuando se registra el usuario con su rol , se coloca autamticamente el usuario al rol , por ende revisar bd 
+
+estos roles pueden estar en varios registros 
+intructores 
+egrasados 
+aprendices 
+
+cordinar califica su propio registro , depende (roles)
+
+los demas roles son para uno
+
+
+tener la escala de valoracion mela
