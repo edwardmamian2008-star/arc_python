@@ -78,3 +78,7 @@ La Dirección General puede actualizar el catálogo nacional subiendo un archivo
   - Si el código del programa y el centro **no existen**, se **INSERTA** (nuevo).
   - Si ya existen, se **ACTUALIZA** el nombre o el área (no se duplica).
 - **Historial de Cargas:** Cada vez que se sube un Excel, se guarda un registro en la tabla `carga_programa` indicando quién lo subió, el nombre del archivo, la fecha y cuántos programas se insertaron o actualizaron.
+
+
+mirar la base de datos con relacion muchos a muchos , con las tablas de conducion , evidencias, y si es posible una tabla de mas que mire el evaluador por .,
+ademas se pienza automatizar el proeso , se eligen los roles en las evidencias , y cuando se registra el usuario con su rol , se coloca autamticamente el usuario al rol , por ende revisar bd 
