@@ -9,6 +9,7 @@ from catalogos import listas               # listas desde la base de datos
 import usuarios.usuario as modelo          # clase Usuario (modelo)
 import calidad.calidad as calidad          # menú del área de Calidad
 import evaluador.evaluador as evaluador    # menú del evaluador
+import calidad_dir_general.calidad_general as calidad_general  # menú de Aseguramiento dirección general
 
 
 # Roles exclusivos de Calidad (con el nombre exacto de tu base de datos)
@@ -19,6 +20,10 @@ ROLES_CALIDAD = {
     "Dinamizador Planeación",
     "Dinamizador SIGA",
 }
+
+# Rol de Aseguramiento de la Calidad a nivel nacional (dirección general).
+# Tiene su propio menú y NO comparte el de Calidad normal.
+ROL_GENERAL = "Aseguramiento direccion general"
 
 # Cuántas veces se puede fallar el login antes de bloquear
 MAX_INTENTOS = 3
@@ -70,7 +75,7 @@ class Acciones:
         # correo institucional del SENA (así nadie se hace pasar por Calidad).
         nombre_rol_elegido = listas.nombre_del_rol(id_rol)
         
-        if nombre_rol_elegido in ROLES_CALIDAD:
+        if nombre_rol_elegido in ROLES_CALIDAD or nombre_rol_elegido == ROL_GENERAL:
             # endswith() revisa cómo termina el correo
             if not (email.endswith("@sena.edu.co") or email.endswith("@soy.sena.edu.co")):
                 print("\n❌ ERROR: Los roles de Aseguramiento/Calidad solo pueden registrarse con correos @sena.edu.co o @soy.sena.edu.co")
@@ -137,7 +142,10 @@ class Acciones:
             
             # --- LÓGICA DE MENÚS ---
             # El rol decide qué ve la persona:
-            if rol in ROLES_CALIDAD:
+            if rol == ROL_GENERAL:
+                # Aseguramiento dirección general: menú nacional aparte
+                calidad_general.menu(datos)
+            elif rol in ROLES_CALIDAD:
                 # Si está en la lista de Calidad, va a calidad
                 calidad.menu(datos)
             else:

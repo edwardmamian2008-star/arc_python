@@ -60,6 +60,23 @@ def menu(usuario):
 
 
 
+def elegir_registro(id_programa):
+    # Lista los registros calificados de un programa (solo con su código y sus
+    # fechas, porque la tabla ya no tiene nombre_registro) y devuelve el id
+    # del que se elija. Devuelve None si no hay registros o se cancela.
+    cursor.execute(
+        """SELECT id_registro_calificado, codigo_registro, fecha_inicio, fecha_fin
+           FROM registro_calificado WHERE id_programaFK = %s""",
+        (id_programa,)
+    )
+    regs = cursor.fetchall()
+    if not regs:
+        print("Ese programa no tiene registro calificado.")
+        return None
+    opciones_reg = [(r[0], f"{r[1]} ({r[2]:%Y-%m-%d} → {r[3]:%Y-%m-%d})") for r in regs]
+    return ui.elegir_opcion("Registros calificados", opciones_reg)
+
+
 def agregar_registro_calificado():
     # Crea un registro calificado para un programa.
     # Elegir el programa de la lista (devuelve su id)
@@ -107,7 +124,7 @@ def consultar_registro_calificado():
         return
 
     cursor.execute(
-        """SELECT id_registro_calificado, codigo_registro, nombre_registro,
+        """SELECT id_registro_calificado, codigo_registro,
                   fecha_inicio, fecha_fin
            FROM registro_calificado
            WHERE id_programaFK = %s""",
@@ -122,9 +139,9 @@ def consultar_registro_calificado():
     # Se muestra el ID del programa (no su nombre) en el título
     print(f"\nRegistros del programa {id_programa}:")
     for r in registros:
-        # r[0]=id  r[1]=código  r[2]=nombre  r[3]=fecha inicio  r[4]=fecha fin
-        print(f"  ID: {r[0]} | {r[1]} - {r[2]}")
-        print(f"      {r[3]} → {r[4]}")
+        # r[0]=id  r[1]=código  r[2]=fecha inicio  r[3]=fecha fin
+        print(f"  ID: {r[0]} | {r[1]}")
+        print(f"      {r[2]} → {r[3]}")
         print("  -------------------------")
     ui.pausa()
 
@@ -141,17 +158,7 @@ def subir_evidencias():
 
     # --- 2. Registro ---
     # Solo los registros calificados de ESE programa
-    cursor.execute(
-        """SELECT id_registro_calificado, codigo_registro, nombre_registro
-           FROM registro_calificado WHERE id_programaFK = %s""",
-        (id_programa,)
-    )
-    regs = cursor.fetchall()
-    if not regs:
-        print("Ese programa no tiene registro calificado.")
-        return
-    opciones_reg = [(r[0], f"{r[1]} - {r[2]}") for r in regs]
-    id_registro = ui.elegir_opcion("Registros calificados", opciones_reg)
+    id_registro = elegir_registro(id_programa)
     if id_registro is None:
         return
 
@@ -302,17 +309,7 @@ def asignar_evidencia_a_usuario(usuario_actual):
         return
 
     # --- 2. Registro Calificado ---
-    cursor.execute(
-        """SELECT id_registro_calificado, codigo_registro, nombre_registro
-           FROM registro_calificado WHERE id_programaFK = %s""",
-        (id_programa,)
-    )
-    regs = cursor.fetchall()
-    if not regs:
-        print("Ese programa no tiene registro calificado.")
-        return
-    opciones_reg = [(r[0], f"{r[1]} - {r[2]}") for r in regs]
-    id_registro = ui.elegir_opcion("Registros calificados", opciones_reg)
+    id_registro = elegir_registro(id_programa)
     if id_registro is None:
         return
 
