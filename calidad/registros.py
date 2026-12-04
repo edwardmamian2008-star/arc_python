@@ -17,11 +17,12 @@ database = connect[0]
 cursor = connect[1]
 
 
-def agregar_registro_calificado():
+def agregar_registro_calificado(usuario):
     # Crea un registro calificado para un programa.
     # AUTOMÁTICO: la fecha fin (inicio + 7 años) y las 2 autoevaluaciones
     # (a los 30 y 60 meses) se calculan solas. Solo se pide el inicio.
-    programas = listas.listar_programas()
+    # Solo los programas del centro del usuario
+    programas = listas.listar_programas(id_centro=usuario["id_centro"])
     id_programa = ui.elegir_opcion("Programas disponibles", programas)
     if id_programa is None:
         return
@@ -128,9 +129,10 @@ def mostrar_registros_programa(id_programa):
     return len(registros)
 
 
-def consultar_registro_calificado():
-    # Calidad: elige un programa y ve sus registros
-    programas = listas.listar_programas()
+def consultar_registro_calificado(usuario):
+    # Calidad: elige un programa de SU centro y ve sus registros
+    # Solo los programas del centro del usuario
+    programas = listas.listar_programas(id_centro=usuario["id_centro"])
     id_programa = ui.elegir_opcion("Programas disponibles", programas)
     if id_programa is None:
         return

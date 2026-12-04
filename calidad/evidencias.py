@@ -12,9 +12,10 @@ database = connect[0]
 cursor = connect[1]
 
 
-def subir_evidencias():
+def subir_evidencias(usuario):
     # Flujo: programa -> registro -> autoevaluación -> condición -> evidencia -> "subir".
-    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion()
+    # Solo programas del centro del usuario
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
     if not id_auto:
         return
 
@@ -60,8 +61,9 @@ def subir_evidencias():
         print("❌ Error al subir:", err)
 
 
-def ver_evidencias_documentales():
-    # Muestra los últimos 30 documentos subidos (más recientes primero).
+def ver_evidencias_documentales(usuario):
+    # Muestra los últimos 30 documentos subidos en programas del centro del usuario
+    # (más recientes primero).
     # Une evidencia_documental con evidencia y autoevaluacion para mostrar nombres, no solo ids.
     cursor.execute(
         """SELECT ed.id_evidencia_documental, ed.nombre_documental, ed.tipo_archivo,
@@ -69,8 +71,12 @@ def ver_evidencias_documentales():
            FROM evidencia_documental ed
            INNER JOIN evidencia e ON ed.id_evidenciaFK = e.id_evidencia
            INNER JOIN autoevaluacion a ON ed.id_autoevaluacionFK = a.id_autoevaluacion
+           INNER JOIN registro_calificado rc ON a.id_registro_calificadoFK = rc.id_registro_calificado
+           INNER JOIN programa p ON rc.id_programaFK = p.id_programa
+           WHERE p.id_centro_formacionFK = %s
            ORDER BY ed.fecha_documental DESC
-           LIMIT 30"""
+           LIMIT 30""",
+        (usuario["id_centro"],)
     )
     docs = cursor.fetchall()
     if not docs:

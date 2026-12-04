@@ -51,20 +51,25 @@ def elegir_autoevaluacion(id_registro):
 def elegir_hasta_autoevaluacion(id_centro=None):
     # Programa -> Registro -> Autoevaluación. Devuelve (id_registro, id_autoevaluacion)
     # o (None, None) si se cancela. Si se pasa id_centro, solo deja elegir programas
-    # de ESE centro (así cada Calidad ajusta solo lo suyo).
-    programas = listas.listar_programas()
+    # de ESE centro.
+    # Con id_centro, la lista ya trae SOLO los programas de ese centro
+    programas = listas.listar_programas(id_centro=id_centro)
     id_programa = ui.elegir_opcion("Programas disponibles", programas)
     if id_programa is None:
         return None, None
 
     if id_centro is not None:
+        # Validamos que el programa pertenezca al centro del usuario
         cursor.execute(
             "SELECT id_centro_formacionFK FROM programa WHERE id_programa = %s",
             (id_programa,)
         )
         fila = cursor.fetchone()
-        if not fila or fila[0] != id_centro:
-            print("Solo puedes hacer esto en programas de tu propio centro.")
+        
+        # Si el programa tiene un centro asignado y NO coincide con el del usuario, bloqueamos.
+        if fila and fila[0] is not None and fila[0] != id_centro:
+            print(f"\n❌ ERROR: El programa seleccionado pertenece al centro {fila[0]}, pero tú eres del centro {id_centro}.")
+            print("Solo puedes gestionar programas de tu propio centro.")
             return None, None
 
     id_registro = elegir_registro(id_programa)

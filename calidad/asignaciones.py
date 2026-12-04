@@ -14,7 +14,8 @@ cursor = connect[1]
 def asignar_evidencia_a_usuario(usuario_actual):
     # Calidad le asigna una evidencia a un usuario para que la evalúe.
     # "usuario_actual" es quien está asignando (se guarda para saber quién fue).
-    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion()
+    # Solo programas del centro de quien asigna
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario_actual["id_centro"])
     if not id_auto:
         return
 
@@ -59,8 +60,8 @@ def asignar_evidencia_a_usuario(usuario_actual):
         print("❌ Error al asignar:", e)
 
 
-def gestionar_asignaciones():
-    # Panel para que Calidad vea todas las asignaciones, lo que opinaron los
+def gestionar_asignaciones(usuario):
+    # Panel para que Calidad vea las asignaciones de SU centro, lo que opinaron los
     # evaluadores, y pueda borrar una asignación hecha por error.
     print("\n===== GESTIONAR ASIGNACIONES =====")
     
@@ -72,8 +73,12 @@ def gestionar_asignaciones():
         FROM asignacion_evidencia a
         INNER JOIN evidencia e ON a.id_evidenciaFK = e.id_evidencia
         INNER JOIN usuario u ON a.id_usuarioFK = u.id_usuario
+        INNER JOIN autoevaluacion au ON a.id_autoevaluacionFK = au.id_autoevaluacion
+        INNER JOIN registro_calificado rc ON au.id_registro_calificadoFK = rc.id_registro_calificado
+        INNER JOIN programa p ON rc.id_programaFK = p.id_programa
+        WHERE p.id_centro_formacionFK = %s
         ORDER BY a.id_asignacion DESC
-    """)
+    """, (usuario["id_centro"],))
     asignaciones = cursor.fetchall()
 
     if not asignaciones:
@@ -96,7 +101,10 @@ def gestionar_asignaciones():
     id_borrar = input("ID a eliminar (o Enter para salir): ").strip()
 
     # isdigit() es False si quedó vacío o tiene letras -> entonces no borra nada
-    if id_borrar.isdigit():
+    # Solo se puede borrar una asignación de la lista mostrada (las de su centro)
+    if id_borrar.isdigit() and int(id_borrar) not in {a[0] for a in asignaciones}:
+        print("Ese ID no está en la lista de tu centro.")
+    elif id_borrar.isdigit():
         try:
             # Borramos la asignación
             # (se borra directo, sin pedir confirmación; si ya estaba calificada, se pierde la calificación)

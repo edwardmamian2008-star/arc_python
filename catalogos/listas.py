@@ -53,15 +53,23 @@ def listar_roles():
     return [(r[0], r[1]) for r in cursor.fetchall()]
 
 
-def listar_programas(limite=50):
-    # Programas de formación. Hay muchos, así que se limitan a 50 por defecto.
-    # (Solo salen los primeros 50 en orden alfabético.)
-    cursor.execute(
-        "SELECT id_programa, nombre_programa FROM programa ORDER BY nombre_programa LIMIT %s",
-        (limite,)
-    )
+def listar_programas(limite=500, id_centro=None):
+    # Programas de formación, en orden alfabético.
+    #   id_centro=None -> todos los del país (lo usa el rol de dirección general)
+    #   id_centro=N    -> solo los de ESE centro (lo usa Calidad de cada centro)
+    if id_centro is None:
+        cursor.execute(
+            "SELECT id_programa, nombre_programa FROM programa ORDER BY nombre_programa LIMIT %s",
+            (limite,)
+        )
+    else:
+        cursor.execute(
+            """SELECT id_programa, nombre_programa FROM programa
+               WHERE id_centro_formacionFK = %s
+               ORDER BY nombre_programa LIMIT %s""",
+            (id_centro, limite)
+        )
     return [(p[0], p[1]) for p in cursor.fetchall()]
-
 
 def listar_condiciones():
     # Las 9 condiciones del registro calificado, mostradas como "(1) Denominación"
