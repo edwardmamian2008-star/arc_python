@@ -24,18 +24,42 @@ def asignar_evidencia_a_usuario(usuario_actual):
         return
 
     # --- 6. Usuario a asignar ---
-    # Se listan TODOS los usuarios con su rol (sin filtrar por centro ni por si
-    # el rol es adecuado para esa evidencia).
+    # Solo se listan usuarios que:
+    #   1) tengan uno de los 3 roles que califican ESA evidencia (tabla evidencia_rol)
+    #   2) sean del MISMO centro de quien asigna
+    #   3) no tengan ya asignada esa evidencia en esta autoevaluación
+    # (el orden es el del Excel: primero el rol 1, luego el 2 y el 3)
     print("\nCargando usuarios...")
-    cursor.execute("""SELECT u.id_usuario, u.nombres_usuario, r.nombre_rol 
-                      FROM usuario u 
-                      INNER JOIN rol r ON u.id_rolFK = r.id_rol""") 
+    cursor.execute(
+        """SELECT u.id_usuario, u.nombres_usuario, r.nombre_rol
+           FROM usuario u
+           INNER JOIN rol r ON u.id_rolFK = r.id_rol
+           INNER JOIN evidencia_rol er ON er.id_rolFK = u.id_rolFK
+           WHERE er.id_evidenciaFK = %s
+             AND u.id_centro_formacionFK = %s
+             AND NOT EXISTS (SELECT 1 FROM asignacion_evidencia a
+                             WHERE a.id_autoevaluacionFK = %s
+                               AND a.id_evidenciaFK = %s
+                               AND a.id_usuarioFK = u.id_usuario)
+           ORDER BY er.orden_rol, u.nombres_usuario""",
+        (id_evid, usuario_actual["id_centro"], id_auto, id_evid)
+    )
     usuarios = cursor.fetchall()
-    
+
     if not usuarios:
-        print("No hay usuarios registrados.")
+        # Se explica qué roles se necesitan, para saber a quién falta registrar
+        cursor.execute(
+            """SELECT r.nombre_rol FROM evidencia_rol er
+               INNER JOIN rol r ON er.id_rolFK = r.id_rol
+               WHERE er.id_evidenciaFK = %s ORDER BY er.orden_rol""",
+            (id_evid,)
+        )
+        roles = [x[0] for x in cursor.fetchall()]
+        print("No hay usuarios disponibles en tu centro para esta evidencia.")
+        if roles:
+            print("La califican estos roles: " + ", ".join(roles))
         return
-        
+
     opciones_user = [(u[0], f"{u[1]} - Rol: {u[2]}") for u in usuarios]
     id_user = ui.elegir_opcion("¿A qué usuario se la vas a asignar?", opciones_user)
     if id_user is None:
