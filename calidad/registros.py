@@ -84,14 +84,10 @@ def agregar_registro_calificado():
     ui.pausa()
 
 
-def consultar_registro_calificado():
-    # Muestra los registros calificados de un programa con su estado de hoy
-    # y sus autoevaluaciones (programada, real y si fue ajustada).
-    programas = listas.listar_programas()
-    id_programa = ui.elegir_opcion("Programas disponibles", programas)
-    if id_programa is None:
-        return
-
+def mostrar_registros_programa(id_programa):
+    # Imprime los registros calificados de un programa con su estado de hoy y sus
+    # autoevaluaciones (programada, real y si fue ajustada). Devuelve cuántos hay.
+    # La usan Calidad de centro (consultar) y Dirección General (detalle de programa).
     # v_registro_estado ya trae el estado (vigente / por_renovar / vencido / renovado)
     cursor.execute(
         """SELECT id_registro_calificado, codigo_registro, fecha_inicio, fecha_fin,
@@ -104,7 +100,7 @@ def consultar_registro_calificado():
     registros = cursor.fetchall()
     if not registros:
         print("Ese programa no tiene registro calificado")
-        return
+        return 0
 
     print(f"\nRegistros del programa {id_programa}:")
     for r in registros:
@@ -129,6 +125,16 @@ def consultar_registro_calificado():
             if a[4] and a[4] != a[1]:
                 print(f"         ↳ AJUSTADA (original {a[4]}). Motivo: {a[5]}")
         print("  -------------------------")
+    return len(registros)
+
+
+def consultar_registro_calificado():
+    # Calidad: elige un programa y ve sus registros
+    programas = listas.listar_programas()
+    id_programa = ui.elegir_opcion("Programas disponibles", programas)
+    if id_programa is None:
+        return
+    mostrar_registros_programa(id_programa)
     ui.pausa()
 
 
