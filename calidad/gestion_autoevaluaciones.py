@@ -1,13 +1,19 @@
 # ============================================================================
 # calidad/gestion_autoevaluaciones.py  ->  APARTADO "AUTOEVALUACIONES"
 # Ciclo de vida de cada autoevaluación:
-#   programada --(Abrir)--> en_curso --(Cerrar)--> cerrada
+#   (no existe) --(Crear)--> en_curso --(Cerrar)--> cerrada
 #
 # Flujo actual:
-#   - Al crear el registro: la 1 nace ABIERTA (en_curso), la 2 nace PROGRAMADA.
-#   - Al CERRAR la 1 (solo si está completa): se abre automáticamente la 2
-#     y se pide el nombre de la 2.
-#   - La opción "Abrir" queda solo como rescate para registros viejos.
+#   - Crear un registro calificado NO crea autoevaluaciones: se pueden hacer un
+#     poco después. Se crean aquí, con "Crear autoevaluación".
+#   - El número lo decide el sistema: la 1 primero; la 2 solo cuando la 1 está
+#     cerrada (y completa). Máximo 2 por registro.
+#   - Al crearla queda ABIERTA (en_curso): ya se pueden subir, asignar y calificar
+#     evidencias.
+#   - Al CERRAR la 1 (solo si está completa) se ofrece crear la 2 en ese momento
+#     (o dejarla para después).
+#   - Las fechas programadas (a los 30 y 60 meses) se calculan solas desde el
+#     inicio del registro y se muestran para que se vea cuánto tiempo hay.
 # ============================================================================
 import datetime
 import config.conexion as conexion
@@ -23,8 +29,9 @@ database = connect[0]
 cursor = connect[1]
 
 # Cómo se muestra cada estado de la columna estado_autoevaluacion
+# ("programada" ya no se usa; solo puede aparecer en registros de una versión vieja)
 ETIQUETAS_ESTADO = {
-    "programada": "🕒 PROGRAMADA (sin abrir)",
+    "programada": "🕒 PROGRAMADA (versión anterior)",
     "en_curso": "🟢 EN CURSO",
     "cerrada": "🔒 CERRADA",
 }
@@ -36,10 +43,10 @@ def menu(usuario):
         print("""
 ===== AUTOEVALUACIONES =====
   1 - Ver autoevaluaciones de un programa
-  2 - Cerrar una autoevaluación
-  3 - Cambiar el nombre de una autoevaluación
-  4 - Ajustar fechas de autoevaluación
-  5 - (Rescate) Abrir autoevaluación programada
+  2 - Crear autoevaluación
+  3 - Cerrar una autoevaluación
+  4 - Cambiar el nombre de una autoevaluación
+  5 - Ajustar fechas de autoevaluación
   6 - Volver
 """)
         opcion = input("Elige una opción: ").strip()
@@ -47,14 +54,13 @@ def menu(usuario):
         if opcion == "1":
             ver_autoevaluaciones(usuario)
         elif opcion == "2":
-            cerrar_autoevaluacion(usuario)
+            crear_autoevaluacion(usuario)
         elif opcion == "3":
-            renombrar_autoevaluacion(usuario)
+            cerrar_autoevaluacion(usuario)
         elif opcion == "4":
-            ajustes.ajustar_fecha_autoevaluacion(usuario)
+            renombrar_autoevaluacion(usuario)
         elif opcion == "5":
-            # Solo para registros viejos que quedaron en "programada"
-            abrir_autoevaluacion(usuario)
+            ajustes.ajustar_fecha_autoevaluacion(usuario)
         elif opcion == "6":
             break
         else:
@@ -72,6 +78,55 @@ def _datos(id_auto):
     return cursor.fetchone()
 
 
+def _datos_registro(id_registro):
+    # código, inicio, fin, inicio de la señal de renovación y estado del registro.
+    # v_registro_estado calcula el estado de hoy (vigente / por_renovar / vencido / renovado)
+    cursor.execute(
+        """SELECT codigo_registro, fecha_inicio, fecha_fin, fecha_limite_renovacion, estado_registro
+           FROM v_registro_estado WHERE id_registro_calificado = %s""",
+        (id_registro,)
+    )
+    return cursor.fetchone()
+
+
+def _mostrar_registro(id_registro, con_avance=False):
+    # Imprime el registro con SUS FECHAS y cuánto tiempo queda, y debajo sus dos
+    # autoevaluaciones: las creadas (con su estado) y las que están SIN CREAR (con
+    # la fecha para la que están programadas). Así se ve cuánto tiempo hay y nadie
+    # se confía. con_avance=True agrega el avance de evidencias de cada una.
+    codigo, inicio, fin, limite, estado = _datos_registro(id_registro)
+    inicio_f = fechas.a_fecha(inicio)
+
+    print(f"\nRegistro {codigo}  —  {estado.upper()}")
+    print(f"   Vigencia:            {inicio_f} → {fechas.a_fecha(fin)}   ({fechas.texto_plazo(fin)})")
+    print(f"   Señal de renovación: desde {fechas.a_fecha(limite)}   ({fechas.texto_plazo(limite)})")
+
+    cursor.execute(
+        """SELECT id_autoevaluacion, nombre_autoevaluacion, numero_autoevaluacion,
+                  estado_autoevaluacion, fecha_programada, fecha_autoevaluacion
+           FROM autoevaluacion WHERE id_registro_calificadoFK = %s""",
+        (id_registro,)
+    )
+    # Se guardan por número para recorrer siempre la 1 y la 2, existan o no
+    creadas = {a[2]: a for a in cursor.fetchall()}
+
+    for n in fechas.NUMEROS_AUTOEVALUACION:
+        a = creadas.get(n)
+        if a is None:
+            prog = fechas.fecha_de_autoevaluacion(inicio_f, n)
+            print(f"   ▸ Autoevaluación {n}: 🆕 SIN CREAR — programada para {prog}   ({fechas.texto_plazo(prog)})")
+            continue
+        # a[0]=id a[1]=nombre a[2]=número a[3]=estado a[4]=programada a[5]=abierta el
+        abierta = a[5] if a[5] else "—"
+        print(f"   ▸ {autoevaluaciones.etiqueta(a[2], a[1])}   {ETIQUETAS_ESTADO.get(a[3], a[3])}")
+        print(f"        Programada: {a[4]} | Abierta el: {abierta}")
+        if con_avance:
+            total, completas, sin_doc, sin_cal = autoevaluaciones.avance_autoevaluacion(a[0])
+            print(f"        Evidencias completas: {completas} de {total}"
+                  f"  (sin documento: {sin_doc} | sin calificar: {sin_cal})")
+    return estado, inicio_f
+
+
 def ver_autoevaluaciones(usuario):
     # Programa (del centro) -> sus registros -> autoevaluaciones con su avance.
     programas = listas.listar_programas(id_centro=usuario["id_centro"])
@@ -80,98 +135,94 @@ def ver_autoevaluaciones(usuario):
         return
 
     cursor.execute(
-        """SELECT id_registro_calificado, codigo_registro, fecha_inicio, fecha_fin
-           FROM registro_calificado WHERE id_programaFK = %s ORDER BY fecha_inicio""",
+        """SELECT id_registro_calificado FROM registro_calificado
+           WHERE id_programaFK = %s ORDER BY fecha_inicio""",
         (id_programa,)
     )
-    registros = cursor.fetchall()
+    registros = [fila[0] for fila in cursor.fetchall()]
     if not registros:
         print("Ese programa no tiene registro calificado.")
         ui.pausa()
         return
 
-    for r in registros:
-        # r[0]=id  r[1]=código  r[2]=inicio  r[3]=fin
-        # Si es un registro viejo al que le falta alguna autoevaluación, se completa
-        autoevaluaciones.asegurar_autoevaluaciones(r[0])
-        print(f"\nRegistro {r[1]}  ({r[2]:%Y-%m-%d} → {r[3]:%Y-%m-%d})")
-        cursor.execute(
-            """SELECT id_autoevaluacion, nombre_autoevaluacion, numero_autoevaluacion,
-                      estado_autoevaluacion, fecha_programada, fecha_autoevaluacion
-               FROM autoevaluacion WHERE id_registro_calificadoFK = %s
-               ORDER BY numero_autoevaluacion""",
-            (r[0],)
-        )
-        for a in cursor.fetchall():
-            # a[0]=id a[1]=nombre a[2]=número a[3]=estado a[4]=programada a[5]=abierta el
-            total, completas, sin_doc, sin_cal = autoevaluaciones.avance_autoevaluacion(a[0])
-            abierta = a[5] if a[5] else "—"
-            print(f"  ▸ {autoevaluaciones.etiqueta(a[2], a[1])}   {ETIQUETAS_ESTADO.get(a[3], a[3])}")
-            print(f"      Programada: {a[4]} | Abierta el: {abierta}")
-            print(f"      Evidencias completas: {completas} de {total}"
-                  f"  (sin documento: {sin_doc} | sin calificar: {sin_cal})")
+    for id_registro in registros:
+        _mostrar_registro(id_registro, con_avance=True)
     ui.pausa()
 
 
-def abrir_autoevaluacion(usuario):
-    # Rescate: programada -> en_curso.
-    # En el flujo normal la 1 ya nace abierta y la 2 se abre al cerrar la 1.
-    # Esta opción sirve solo para registros viejos que quedaron en "programada".
-    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
-    if not id_auto:
-        return
+def _crear_para_registro(id_registro, ya_confirmado=False):
+    # Crea la siguiente autoevaluación de un registro (la 1, o la 2 si la 1 ya está
+    # cerrada). La usan "Crear autoevaluación" y "Cerrar" (cuando ofrece crear la 2).
+    # ya_confirmado=True salta la pregunta final (porque ya se preguntó antes).
+    # Devuelve True si se creó.
+    codigo, inicio, fin, limite, estado = _datos_registro(id_registro)
 
-    nombre, numero, estado, programada, _ = _datos(id_auto)
-    etiq = autoevaluaciones.etiqueta(numero, nombre)
+    # Un registro vencido o ya renovado no admite autoevaluaciones nuevas
+    if estado == "vencido":
+        print(f"\n❌ El registro {codigo} está VENCIDO; no se pueden crear autoevaluaciones.")
+        return False
+    if estado == "renovado":
+        print(f"\n❌ El registro {codigo} ya fue RENOVADO; las autoevaluaciones se crean en el registro nuevo.")
+        return False
 
-    if estado == "en_curso":
-        print(f"\n'{etiq}' ya está abierta (en curso).")
-        ui.pausa()
-        return
-    if estado == "cerrada":
-        print(f"\n'{etiq}' ya está cerrada; no se puede abrir.")
-        ui.pausa()
-        return
+    # Se muestra el registro con sus fechas para que se vea cuánto tiempo queda
+    estado, inicio_f = _mostrar_registro(id_registro)
 
-    # Regla de orden: la autoevaluación anterior del MISMO registro debe estar cerrada
-    cursor.execute(
-        """SELECT nombre_autoevaluacion, numero_autoevaluacion, estado_autoevaluacion
-           FROM autoevaluacion
-           WHERE id_registro_calificadoFK = %s AND numero_autoevaluacion < %s
-           ORDER BY numero_autoevaluacion DESC LIMIT 1""",
-        (id_registro, numero)
+    # El sistema decide qué número toca (o explica por qué no se puede)
+    numero, motivo = autoevaluaciones.proximo_numero(id_registro)
+    if numero is None:
+        print(f"\n❌ {motivo}")
+        return False
+
+    # Avisos (no bloquean): se puede crear antes o después de la fecha programada
+    prog = fechas.fecha_de_autoevaluacion(inicio_f, numero)
+    hoy = datetime.date.today()
+    if hoy > prog:
+        print(f"\n⚠️  La fecha programada de la Autoevaluación {numero} ({prog}) ya pasó hace "
+              f"{(hoy - prog).days} días. Se puede crear igual, pero conviene hacerlo cuanto antes.")
+    elif hoy < prog:
+        print(f"\nℹ️  Todavía faltan {(prog - hoy).days} días para la fecha programada "
+              f"de la Autoevaluación {numero} ({prog}). Se puede crear antes si lo necesitan.")
+    if estado == "por_renovar":
+        print("⚠️  Este registro ya está en periodo de renovación: mira arriba cuántos días le quedan.")
+
+    print(f"\nSe va a crear: Autoevaluación {numero}")
+    nombre = autoevaluaciones.pedir_nombre(
+        f"Nombre de la Autoevaluación {numero} (Enter = sin nombre)",
+        autoevaluaciones.nombre_por_defecto(numero)
     )
-    anterior = cursor.fetchone()
-    if anterior and anterior[2] != "cerrada":
-        print(f"\n❌ No se puede abrir '{etiq}'.")
-        print(f"   Primero debe cerrarse '{autoevaluaciones.etiqueta(anterior[1], anterior[0])}'"
-              " (completa: todas las evidencias con documento y calificadas).")
-        ui.pausa()
-        return
 
-    # Aviso (no bloquea): se puede abrir antes de la fecha programada
-    if programada and fechas.a_fecha(programada) > datetime.date.today():
-        print(f"\n⚠️  '{etiq}' está programada para {programada} y todavía no llega esa fecha.")
-
-    resp = input(f"¿Abrir '{etiq}' ahora? (si/no) [no]: ").strip().lower()
-    if resp not in ("si", "sí", "s"):
-        print("No se abrió la autoevaluación.")
-        return
+    if not ya_confirmado:
+        resp = input(f"¿Crear '{autoevaluaciones.etiqueta(numero, nombre)}' ahora? (si/no) [no]: ").strip().lower()
+        if resp not in ("si", "sí", "s"):
+            print("No se creó la autoevaluación.")
+            return False
 
     try:
-        ui.barra_carga("Abriendo autoevaluación", duracion=0.8)
-        autoevaluaciones.activar_autoevaluacion(id_auto)
+        ui.barra_carga("Creando autoevaluación", duracion=0.8)
+        autoevaluaciones.crear_autoevaluacion(id_registro, numero, nombre)
         database.commit()
-        print(f"✅ '{etiq}' ahora está EN CURSO. Ya puedes subir y asignar evidencias.")
+        print(f"✅ '{autoevaluaciones.etiqueta(numero, nombre)}' quedó EN CURSO desde hoy. "
+              "Ya puedes subir y asignar evidencias.")
+        return True
     except Exception as e:
         database.rollback()
-        print("❌ Error al abrir:", e)
+        print("❌ Error al crear:", e)
+        return False
+
+
+def crear_autoevaluacion(usuario):
+    # Programa (del centro) -> Registro -> se crea la que toca.
+    id_registro = selectores.elegir_hasta_registro(usuario["id_centro"])
+    if id_registro is None:
+        return
+    _crear_para_registro(id_registro)
     ui.pausa()
 
 
 def cerrar_autoevaluacion(usuario):
     # en_curso -> cerrada, solo si está completa.
-    # Si se cierra la 1, se abre automáticamente la 2 y se pide su nombre.
+    # Después se ofrece crear la siguiente (la 2) ahí mismo, o dejarla para después.
     id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
     if not id_auto:
         return
@@ -180,7 +231,7 @@ def cerrar_autoevaluacion(usuario):
     etiq = autoevaluaciones.etiqueta(numero, nombre)
 
     if estado == "programada":
-        print(f"\n'{etiq}' todavía no está abierta.")
+        print(f"\n'{etiq}' no está abierta (quedó 'programada' de una versión anterior).")
         ui.pausa()
         return
     if estado == "cerrada":
@@ -213,51 +264,20 @@ def cerrar_autoevaluacion(usuario):
         ui.pausa()
         return
 
-    # Si hay una siguiente autoevaluación (la 2), se abre automáticamente
-    cursor.execute(
-        """SELECT id_autoevaluacion, nombre_autoevaluacion, numero_autoevaluacion,
-                  fecha_programada, estado_autoevaluacion
-           FROM autoevaluacion
-           WHERE id_registro_calificadoFK = %s AND numero_autoevaluacion > %s
-           ORDER BY numero_autoevaluacion LIMIT 1""",
-        (id_registro, numero)
-    )
-    sig = cursor.fetchone()
-
-    if sig:
-        id_sig, nombre_sig, num_sig, fecha_sig, estado_sig = sig
-        etiq_sig = autoevaluaciones.etiqueta(num_sig, nombre_sig)
-
-        if estado_sig == "programada":
-            # Abrir la siguiente automáticamente
-            try:
-                autoevaluaciones.activar_autoevaluacion(id_sig)
-                database.commit()
-                print(f"\n✅ '{etiq_sig}' se abrió automáticamente (en curso).")
-                print(f"   Fecha programada: {fecha_sig}")
-            except Exception as e:
-                database.rollback()
-                print(f"❌ Error al abrir la siguiente: {e}")
-                ui.pausa()
-                return
-
-            # Pedir el nombre de la 2 ahora
-            print(f"\nNombre de la {autoevaluaciones.nombre_por_defecto(num_sig)} (Enter = sin nombre):")
-            nuevo_nombre = autoevaluaciones.pedir_nombre(
-                "  Nombre", autoevaluaciones.nombre_por_defecto(num_sig)
-            )
-            try:
-                cursor.execute(
-                    "UPDATE autoevaluacion SET nombre_autoevaluacion = %s WHERE id_autoevaluacion = %s",
-                    (nuevo_nombre, id_sig)
-                )
-                database.commit()
-                print(f"✅ Ahora se muestra como: {autoevaluaciones.etiqueta(num_sig, nuevo_nombre)}")
-            except Exception as e:
-                database.rollback()
-                print("❌ Error al guardar el nombre:", e)
+    # ¿Toca crear otra? (la 2 después de cerrar la 1). Ya no se abre sola: se pregunta.
+    siguiente, _ = autoevaluaciones.proximo_numero(id_registro)
+    if siguiente is None:
+        print("\nLas 2 autoevaluaciones de este registro ya están cerradas.")
+    else:
+        inicio = fechas.a_fecha(_datos_registro(id_registro)[1])
+        prog = fechas.fecha_de_autoevaluacion(inicio, siguiente)
+        print(f"\nLa Autoevaluación {siguiente} todavía no está creada: "
+              f"programada para {prog}   ({fechas.texto_plazo(prog)})")
+        resp = input(f"¿Crear ahora la Autoevaluación {siguiente}? (si/no) [no]: ").strip().lower()
+        if resp in ("si", "sí", "s"):
+            _crear_para_registro(id_registro, ya_confirmado=True)
         else:
-            print(f"\nSiguiente: '{etiq_sig}' (ya estaba {estado_sig}).")
+            print("Puedes crearla después en: Autoevaluaciones → Crear autoevaluación.")
 
     ui.pausa()
 

@@ -9,6 +9,7 @@ from dateutil.relativedelta import relativedelta
 import config.conexion as conexion
 from utils import ui
 import calidad.fechas as fechas
+import calidad.autoevaluaciones as autoevaluaciones
 import calidad.selectores as selectores
 
 connect = conexion.conectar()
@@ -22,15 +23,17 @@ def ajustar_fecha_autoevaluacion(usuario):
     if not id_auto:
         return
 
+    # Se trae también el número para poder mostrar "Autoevaluación N: nombre"
     cursor.execute(
-        """SELECT a.nombre_autoevaluacion, a.fecha_programada, a.estado_autoevaluacion,
-                  r.fecha_fin
+        """SELECT a.nombre_autoevaluacion, a.numero_autoevaluacion, a.fecha_programada,
+                  a.estado_autoevaluacion, r.fecha_fin
            FROM autoevaluacion a
            INNER JOIN registro_calificado r ON a.id_registro_calificadoFK = r.id_registro_calificado
            WHERE a.id_autoevaluacion = %s""",
         (id_auto,)
     )
-    nombre, actual, estado, fin_registro = cursor.fetchone()
+    nombre, numero, actual, estado, fin_registro = cursor.fetchone()
+    nombre = autoevaluaciones.etiqueta(numero, nombre)
     fin = fechas.a_fecha(fin_registro)
     if estado == "cerrada":
         print("Esa autoevaluación ya está cerrada; no se puede ajustar.")

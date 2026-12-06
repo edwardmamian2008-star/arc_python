@@ -11,17 +11,41 @@ database = connect[0]
 cursor = connect[1]
 
 
+def _mostrar_roles(id_auto, id_evid):
+    # Muestra qué roles califican esta evidencia y cuáles ya tienen a alguien asignado,
+    # con una barra "Roles asignados: 3/4". Un rol cuenta como asignado cuando al menos
+    # UNA persona de ese rol la tiene (roles como Instructor o Aprendiz pueden tener varias).
+    roles = autoevaluaciones.roles_de_evidencia(id_auto, id_evid)
+    if not roles:
+        return
+    print("\nRoles que califican esta evidencia:")
+    cubiertos = 0
+    for nombre, personas in roles:
+        if personas > 0:
+            cubiertos += 1
+            print(f"  ✅ {nombre}  ({personas} asignado{'s' if personas != 1 else ''})")
+        else:
+            print(f"  ⬜ {nombre}  (sin asignar)")
+    ui.mostrar_progreso("Roles asignados", cubiertos, len(roles))
+
+
 def asignar_evidencia_a_usuario(usuario_actual):
     # Calidad le asigna una evidencia a un usuario para que la evalúe.
     # "usuario_actual" es quien está asignando (se guarda para saber quién fue).
-    # Solo programas del centro de quien asigna
-    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario_actual["id_centro"])
+    # Solo programas del centro de quien asigna, y solo autoevaluaciones ABIERTAS (en_curso):
+    # si está "programada" o "cerrada", el selector avisa y no deja continuar.
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(
+        usuario_actual["id_centro"], requiere_en_curso=True
+    )
     if not id_auto:
         return
 
     id_evid = selectores.elegir_evidencia("¿Qué evidencia vas a asignar?")
     if id_evid is None:
         return
+
+    # Antes de elegir a quién, se ve cuántos roles ya están asignados (ej. 3/4)
+    _mostrar_roles(id_auto, id_evid)
 
     # --- 6. Usuario a asignar ---
     # Solo se listan usuarios que:
@@ -66,19 +90,37 @@ def asignar_evidencia_a_usuario(usuario_actual):
         return
 
     # --- 7. Guardar en BD ---
-    # Se crea la asignación en estado 'pendiente'.
+    # Estado inicial de la asignación:
+    #   'cargada'   -> si esa evidencia YA tiene documento en esta autoevaluación
+    #                  (se subió antes de asignar): el evaluador puede calificarla ya.
+    #   'pendiente' -> si todavía no hay documento: pasará a 'cargada' cuando se suba
+    #                  (lo hace subir_evidencias en evidencias.py).
+    # Sin esto, subir primero y asignar después dejaba la evidencia 'pendiente'
+    # para siempre y el evaluador no podía calificarla.
+    cursor.execute(
+        """SELECT EXISTS (SELECT 1 FROM evidencia_documental
+                          WHERE id_evidenciaFK = %s AND id_autoevaluacionFK = %s)""",
+        (id_evid, id_auto)
+    )
+    hay_documento = cursor.fetchone()[0] == 1
+    estado_inicial = "cargada" if hay_documento else "pendiente"
+
     #   id_usuarioFK        = quien evaluará
     #   id_usuario_asignaFK = quien asigna (el usuario de Calidad que tiene la sesión abierta)
     sql = """INSERT INTO asignacion_evidencia
              (id_autoevaluacionFK, id_evidenciaFK, id_usuarioFK, id_usuario_asignaFK, estado)
-             VALUES (%s, %s, %s, %s, 'pendiente')"""
+             VALUES (%s, %s, %s, %s, %s)"""
     try:
         ui.barra_carga("Asignando evidencia")
-        cursor.execute(sql, (id_auto, id_evid, id_user, usuario_actual["id"]))
-        # Si la autoevaluación estaba solo "programada", ahora ya está en curso
-        autoevaluaciones.activar_autoevaluacion(id_auto)
+        cursor.execute(sql, (id_auto, id_evid, id_user, usuario_actual["id"], estado_inicial))
         database.commit()
         print("✅ Evidencia asignada correctamente al usuario.")
+        # Barra ya actualizada (después del commit)
+        _mostrar_roles(id_auto, id_evid)
+        if hay_documento:
+            print("   Ya tiene documento: el evaluador puede calificarla de una vez.")
+        else:
+            print("   Aún no tiene documento: el evaluador podrá calificarla cuando se suba.")
     except Exception as e:
         database.rollback()
         print("❌ Error al asignar:", e)
@@ -88,11 +130,11 @@ def gestionar_asignaciones(usuario):
     # Panel para que Calidad vea las asignaciones de SU centro, lo que opinaron los
     # evaluadores, y pueda borrar una asignación hecha por error.
     print("\n===== GESTIONAR ASIGNACIONES =====")
-    
+
     # 1. Mostrar todas las asignaciones con su estado y observaciones
     # (las más recientes primero, por id descendente)
     cursor.execute("""
-        SELECT a.id_asignacion, e.codigo_evidencia, e.nombre_evidencia, 
+        SELECT a.id_asignacion, e.codigo_evidencia, e.nombre_evidencia,
                u.nombres_usuario, a.estado, a.observacion_evaluador
         FROM asignacion_evidencia a
         INNER JOIN evidencia e ON a.id_evidenciaFK = e.id_evidencia

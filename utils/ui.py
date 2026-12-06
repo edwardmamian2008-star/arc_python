@@ -105,3 +105,25 @@ def pausa():
     # Detiene el programa hasta que el usuario presione Enter
     # (para que alcance a leer lo que salió en pantalla)
     input("\nPresiona Enter para continuar...")
+
+
+def barra_progreso(actual, total, ancho=20):
+    # Devuelve (NO imprime) un texto con una barra de avance, por ejemplo:
+    #   [███████████████░░░░░] 3/4 (75%)
+    # Se redondea hacia abajo a propósito: la barra solo se ve llena cuando de
+    # verdad está completa (así 40/41 nunca parece terminado).
+    if total <= 0:
+        proporcion = 0
+    else:
+        proporcion = min(actual / total, 1)
+    llenos = int(proporcion * ancho)
+    barra = "█" * llenos + "░" * (ancho - llenos)
+    return f"[{barra}] {actual}/{total} ({int(proporcion * 100)}%)"
+
+
+def mostrar_progreso(titulo, actual, total, ancho=20):
+    # Imprime "titulo: [barra] actual/total" y, si ya está todo, agrega "COMPLETO".
+    texto = f"  {titulo}: {barra_progreso(actual, total, ancho)}"
+    if total > 0 and actual >= total:
+        texto += "  ✅ COMPLETO"
+    print(texto)

@@ -14,10 +14,18 @@ cursor = connect[1]
 
 def subir_evidencias(usuario):
     # Flujo: programa -> registro -> autoevaluación -> condición -> evidencia -> "subir".
-    # Solo programas del centro del usuario
-    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
+    # Solo programas del centro del usuario, y solo autoevaluaciones ABIERTAS (en_curso):
+    # si está "programada" o "cerrada", el selector avisa y no deja continuar.
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(
+        usuario["id_centro"], requiere_en_curso=True
+    )
     if not id_auto:
         return
+
+    # Avance actual: cuántas evidencias ya tienen documento en esta autoevaluación
+    total, con_doc = autoevaluaciones.avance_documentos(id_auto)
+    print("\nAvance de documentos de esta autoevaluación:")
+    ui.mostrar_progreso("Evidencias con documento", con_doc, total)
 
     id_evid = selectores.elegir_evidencia("¿A qué evidencia le vas a subir el documento?")
     if id_evid is None:
@@ -46,16 +54,20 @@ def subir_evidencias(usuario):
         # Si esa evidencia ya estaba asignada a alguien ('pendiente'), pasa a
         # 'cargada' para avisarle al evaluador que ya hay documento para revisar.
         cursor.execute(
-            """UPDATE asignacion_evidencia 
-               SET estado = 'cargada' 
+            """UPDATE asignacion_evidencia
+               SET estado = 'cargada'
                WHERE id_evidenciaFK = %s AND id_autoevaluacionFK = %s AND estado = 'pendiente'""",
             (id_evid, id_auto)
         )
-        # Si la autoevaluación estaba solo "programada", ahora ya está en curso
-        autoevaluaciones.activar_autoevaluacion(id_auto)
+        # Ya NO se abre la autoevaluación sola: se abre desde el menú Autoevaluaciones.
         # Un solo commit para las operaciones: todas se guardan juntas
         database.commit()
         print("✅ Documento subido correctamente.")
+        # Avance ya actualizado (después del commit). Si están todas, se avisa.
+        total, con_doc = autoevaluaciones.avance_documentos(id_auto)
+        ui.mostrar_progreso("Evidencias con documento", con_doc, total)
+        if total > 0 and con_doc >= total:
+            print("  🎉 Ya están cargadas TODAS las evidencias de esta autoevaluación.")
     except Exception as err:
         database.rollback()   # deshacer lo que se alcanzó a escribir
         print("❌ Error al subir:", err)
@@ -67,7 +79,8 @@ def ver_evidencias_documentales(usuario):
     # Une evidencia_documental con evidencia y autoevaluacion para mostrar nombres, no solo ids.
     cursor.execute(
         """SELECT ed.id_evidencia_documental, ed.nombre_documental, ed.tipo_archivo,
-                  ed.fecha_documental, e.nombre_evidencia, a.nombre_autoevaluacion
+                  ed.fecha_documental, e.nombre_evidencia, a.nombre_autoevaluacion,
+                  a.numero_autoevaluacion
            FROM evidencia_documental ed
            INNER JOIN evidencia e ON ed.id_evidenciaFK = e.id_evidencia
            INNER JOIN autoevaluacion a ON ed.id_autoevaluacionFK = a.id_autoevaluacion
@@ -85,9 +98,10 @@ def ver_evidencias_documentales(usuario):
 
     print("\n===== EVIDENCIAS DOCUMENTALES (últimas 30) =====")
     for d in docs:
-        # d[0]=id  d[1]=nombre archivo  d[2]=tipo  d[3]=fecha  d[4]=evidencia  d[5]=autoevaluación
+        # d[0]=id  d[1]=nombre archivo  d[2]=tipo  d[3]=fecha  d[4]=evidencia  d[5]=nombre autoevaluación  d[6]=número
         print(f"  [{d[0]}] {d[1]} ({d[2]}) - {d[3]}")
         print(f"       Evidencia: {d[4]}")
-        print(f"       Autoevaluación: {d[5]}")
+        # Se muestra como "Autoevaluación N: nombre"
+        print(f"       {autoevaluaciones.etiqueta(d[6], d[5])}")
         print("  -------------------------")
     ui.pausa()
