@@ -2,7 +2,7 @@
 -- Host:                         127.0.0.1
 -- Versión del servidor:         8.4.3 - MySQL Community Server - GPL
 -- SO del servidor:              Win64
--- HeidiSQL Versión:             12.20.0.7320
+-- HeidiSQL Versión:             12.8.0.6908
 -- --------------------------------------------------------
 
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
@@ -16,12 +16,10 @@
 
 
 -- Volcando estructura de base de datos para proyecto_arc
-DROP DATABASE IF EXISTS `proyecto_arc`;
 CREATE DATABASE IF NOT EXISTS `proyecto_arc` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;
 USE `proyecto_arc`;
 
 -- Volcando estructura para tabla proyecto_arc.area
-DROP TABLE IF EXISTS `area`;
 CREATE TABLE IF NOT EXISTS `area` (
   `id_area` int NOT NULL AUTO_INCREMENT,
   `id_direccion_nacionalFK` int NOT NULL,
@@ -46,7 +44,6 @@ REPLACE INTO `area` (`id_area`, `id_direccion_nacionalFK`, `nombre_area`, `descr
 	(9, 1, 'Idiomas (English Does Work)', 'Inglés virtual (13 niveles) en Zajuna.');
 
 -- Volcando estructura para tabla proyecto_arc.asignacion_evidencia
-DROP TABLE IF EXISTS `asignacion_evidencia`;
 CREATE TABLE IF NOT EXISTS `asignacion_evidencia` (
   `id_asignacion` int NOT NULL AUTO_INCREMENT,
   `id_autoevaluacionFK` int NOT NULL,
@@ -54,9 +51,9 @@ CREATE TABLE IF NOT EXISTS `asignacion_evidencia` (
   `id_usuarioFK` int NOT NULL,
   `id_usuario_asignaFK` int NOT NULL,
   `estado` varchar(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'pendiente',
+  `nota` decimal(3,2) DEFAULT NULL COMMENT 'Nota del evaluador, de 0.00 a 5.00',
   `fecha_asignacion` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `observaciones` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `id_escala_valoracionFK` int DEFAULT NULL,
   `observacion_evaluador` text COLLATE utf8mb4_unicode_ci,
   `fecha_calificacion` datetime DEFAULT NULL,
   PRIMARY KEY (`id_asignacion`),
@@ -65,21 +62,20 @@ CREATE TABLE IF NOT EXISTS `asignacion_evidencia` (
   KEY `idx_asig_usuario` (`id_usuarioFK`),
   KEY `idx_asig_estado` (`estado`),
   KEY `fk_asig_usuario_asigna` (`id_usuario_asignaFK`),
-  KEY `fk_asig_escala` (`id_escala_valoracionFK`),
   CONSTRAINT `fk_asig_autoevaluacion` FOREIGN KEY (`id_autoevaluacionFK`) REFERENCES `autoevaluacion` (`id_autoevaluacion`) ON UPDATE CASCADE,
-  CONSTRAINT `fk_asig_escala` FOREIGN KEY (`id_escala_valoracionFK`) REFERENCES `escala_valoracion` (`id_escala_valoracion`) ON UPDATE CASCADE,
   CONSTRAINT `fk_asig_evidencia` FOREIGN KEY (`id_evidenciaFK`) REFERENCES `evidencia` (`id_evidencia`) ON UPDATE CASCADE,
   CONSTRAINT `fk_asig_usuario` FOREIGN KEY (`id_usuarioFK`) REFERENCES `usuario` (`id_usuario`) ON UPDATE CASCADE,
-  CONSTRAINT `fk_asig_usuario_asigna` FOREIGN KEY (`id_usuario_asignaFK`) REFERENCES `usuario` (`id_usuario`) ON UPDATE CASCADE
+  CONSTRAINT `fk_asig_usuario_asigna` FOREIGN KEY (`id_usuario_asignaFK`) REFERENCES `usuario` (`id_usuario`) ON UPDATE CASCADE,
+  CONSTRAINT `chk_asig_nota_estado` CHECK ((((`estado` = _utf8mb4'revisada') and (`nota` is not null)) or ((`estado` <> _utf8mb4'revisada') and (`nota` is null)))),
+  CONSTRAINT `chk_asig_nota_rango` CHECK (((`nota` is null) or ((`nota` >= 0) and (`nota` <= 5))))
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Volcando datos para la tabla proyecto_arc.asignacion_evidencia: ~1 rows (aproximadamente)
-REPLACE INTO `asignacion_evidencia` (`id_asignacion`, `id_autoevaluacionFK`, `id_evidenciaFK`, `id_usuarioFK`, `id_usuario_asignaFK`, `estado`, `fecha_asignacion`, `observaciones`, `id_escala_valoracionFK`, `observacion_evaluador`, `fecha_calificacion`) VALUES
-	(1, 1, 1, 1, 2, 'revisada', '2026-12-02 18:24:06', NULL, 4, 'esta maso', '2026-12-02 19:07:53'),
-	(3, 1, 3, 1, 2, 'pendiente', '2026-12-03 20:32:03', NULL, NULL, NULL, NULL);
+REPLACE INTO `asignacion_evidencia` (`id_asignacion`, `id_autoevaluacionFK`, `id_evidenciaFK`, `id_usuarioFK`, `id_usuario_asignaFK`, `estado`, `nota`, `fecha_asignacion`, `observaciones`, `observacion_evaluador`, `fecha_calificacion`) VALUES
+	(1, 1, 1, 1, 2, 'revisada', 4.49, '2026-12-02 18:24:06', NULL, 'esta maso', '2026-12-02 19:07:53'),
+	(3, 1, 3, 1, 2, 'pendiente', NULL, '2026-12-03 20:32:03', NULL, NULL, NULL);
 
 -- Volcando estructura para tabla proyecto_arc.autoevaluacion
-DROP TABLE IF EXISTS `autoevaluacion`;
 CREATE TABLE IF NOT EXISTS `autoevaluacion` (
   `id_autoevaluacion` int NOT NULL AUTO_INCREMENT,
   `nombre_autoevaluacion` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
@@ -95,9 +91,9 @@ CREATE TABLE IF NOT EXISTS `autoevaluacion` (
   KEY `idx_autoevaluacion_registro` (`id_registro_calificadoFK`),
   KEY `idx_autoevaluacion_programada` (`fecha_programada`),
   CONSTRAINT `fk_autoevaluacion_registro` FOREIGN KEY (`id_registro_calificadoFK`) REFERENCES `registro_calificado` (`id_registro_calificado`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Volcando datos para la tabla proyecto_arc.autoevaluacion: ~0 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.autoevaluacion: ~15 rows (aproximadamente)
 REPLACE INTO `autoevaluacion` (`id_autoevaluacion`, `nombre_autoevaluacion`, `numero_autoevaluacion`, `id_registro_calificadoFK`, `fecha_programada`, `fecha_programada_original`, `fecha_autoevaluacion`, `estado_autoevaluacion`, `motivo_ajuste`) VALUES
 	(1, 'prueba', 1, 1, '2026-12-02', '2026-12-02', '2026-12-02', 'en_curso', NULL),
 	(2, 'Autoevaluación 1', 1, 3, '2029-06-03', '2029-06-03', '2026-12-03', 'en_curso', NULL),
@@ -105,10 +101,17 @@ REPLACE INTO `autoevaluacion` (`id_autoevaluacion`, `nombre_autoevaluacion`, `nu
 	(4, 'Autoevaluación 1', 1, 4, '2029-06-03', '2029-06-03', NULL, 'programada', NULL),
 	(5, 'Autoevaluación 2', 2, 4, '2031-12-03', '2031-12-03', NULL, 'programada', NULL),
 	(6, 'Autoevaluación 1', 1, 5, '2029-06-04', '2029-06-04', NULL, 'programada', NULL),
-	(7, 'Autoevaluación 2', 2, 5, '2031-12-04', '2031-12-04', NULL, 'programada', NULL);
+	(7, 'Autoevaluación 2', 2, 5, '2031-12-04', '2031-12-04', NULL, 'programada', NULL),
+	(8, 'Autoevaluación 1', 1, 6, '2029-06-05', '2029-06-05', '2026-12-05', 'en_curso', NULL),
+	(9, 'Autoevaluación 2', 2, 6, '2031-12-05', '2031-12-05', NULL, 'programada', NULL),
+	(10, 'mecanica 1', 1, 7, '2029-06-05', '2029-06-05', NULL, 'programada', NULL),
+	(11, 'mecanica 2', 2, 7, '2031-12-05', '2031-12-05', NULL, 'programada', NULL),
+	(12, 'prueba', 1, 8, '2029-06-05', '2029-06-05', '2026-12-05', 'en_curso', NULL),
+	(13, 'Autoevaluación 2', 2, 8, '2031-12-05', '2031-12-05', NULL, 'programada', NULL),
+	(14, 'luca', 1, 9, '2029-06-05', '2029-06-05', '2026-12-05', 'en_curso', NULL),
+	(15, 'Autoevaluación 2', 2, 9, '2031-12-05', '2031-12-05', NULL, 'programada', NULL);
 
 -- Volcando estructura para tabla proyecto_arc.carga_programa
-DROP TABLE IF EXISTS `carga_programa`;
 CREATE TABLE IF NOT EXISTS `carga_programa` (
   `id_carga_programa` int NOT NULL AUTO_INCREMENT,
   `id_usuarioFK` int NOT NULL,
@@ -121,12 +124,11 @@ CREATE TABLE IF NOT EXISTS `carga_programa` (
   CONSTRAINT `fk_carga_usuario` FOREIGN KEY (`id_usuarioFK`) REFERENCES `usuario` (`id_usuario`) ON UPDATE CASCADE
 ) ENGINE=InnoDB AUTO_INCREMENT=2 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Historial de cargas masivas de programas desde Excel';
 
--- Volcando datos para la tabla proyecto_arc.carga_programa: ~1 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.carga_programa: ~0 rows (aproximadamente)
 REPLACE INTO `carga_programa` (`id_carga_programa`, `id_usuarioFK`, `nombre_archivo`, `fecha_carga`, `programas_nuevos`, `programas_actualizados`) VALUES
 	(1, 3, 'formato_programas.xlsx', '2026-12-04 08:11:37', 1, 0);
 
 -- Volcando estructura para tabla proyecto_arc.centro_formacion
-DROP TABLE IF EXISTS `centro_formacion`;
 CREATE TABLE IF NOT EXISTS `centro_formacion` (
   `id_centro_formacion` int NOT NULL AUTO_INCREMENT,
   `codigo_centro_formacion` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
@@ -263,7 +265,6 @@ REPLACE INTO `centro_formacion` (`id_centro_formacion`, `codigo_centro_formacion
 	(118, '9549', 'Complejo Tecnológico Turístico y Agroindustrial del Occidente Antioqueño', 2, 11);
 
 -- Volcando estructura para tabla proyecto_arc.condicion
-DROP TABLE IF EXISTS `condicion`;
 CREATE TABLE IF NOT EXISTS `condicion` (
   `id_condicion` int NOT NULL AUTO_INCREMENT,
   `id_direccion_nacionalFK` int NOT NULL DEFAULT '1',
@@ -291,7 +292,6 @@ REPLACE INTO `condicion` (`id_condicion`, `id_direccion_nacionalFK`, `numero_con
 	(9, 1, 9, 'Infraestructura Física y Tecnológica', 10.00, 3, NULL);
 
 -- Volcando estructura para tabla proyecto_arc.direccion_nacional
-DROP TABLE IF EXISTS `direccion_nacional`;
 CREATE TABLE IF NOT EXISTS `direccion_nacional` (
   `id_direccion_nacional` int NOT NULL AUTO_INCREMENT,
   `nombre_direccion` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -308,28 +308,25 @@ REPLACE INTO `direccion_nacional` (`id_direccion_nacional`, `nombre_direccion`, 
 	(1, 'Dirección General del SENA', 'Calle 57 No. 8-69', '(601) 5461500', 'contacto@sena.edu.co', 'Bogotá D.C.', 'https://www.sena.edu.co');
 
 -- Volcando estructura para tabla proyecto_arc.escala_valoracion
-DROP TABLE IF EXISTS `escala_valoracion`;
 CREATE TABLE IF NOT EXISTS `escala_valoracion` (
   `id_escala_valoracion` int NOT NULL AUTO_INCREMENT,
-  `id_condicionFK` int NOT NULL,
-  `grado_cumplimiento` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
-  `valor_cuantitativo` decimal(5,2) NOT NULL,
-  `porcentaje` decimal(5,2) NOT NULL,
+  `grado_cumplimiento` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
+  `nota_minima` decimal(3,2) NOT NULL,
   PRIMARY KEY (`id_escala_valoracion`),
-  KEY `idx_escala_condicion` (`id_condicionFK`),
-  CONSTRAINT `fk_escala_condicion` FOREIGN KEY (`id_condicionFK`) REFERENCES `condicion` (`id_condicion`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  UNIQUE KEY `uq_escala_grado` (`grado_cumplimiento`),
+  UNIQUE KEY `uq_escala_minima` (`nota_minima`),
+  CONSTRAINT `chk_escala_minima` CHECK (((`nota_minima` >= 0) and (`nota_minima` <= 5)))
+) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Niveles del grado de cumplimiento; la nota mínima de cada uno (escala 0 a 5)';
 
 -- Volcando datos para la tabla proyecto_arc.escala_valoracion: ~5 rows (aproximadamente)
-REPLACE INTO `escala_valoracion` (`id_escala_valoracion`, `id_condicionFK`, `grado_cumplimiento`, `valor_cuantitativo`, `porcentaje`) VALUES
-	(1, 1, 'No se cumple', 2.99, 59.00),
-	(2, 1, 'Insatisfactoriamente', 3.49, 69.00),
-	(3, 1, 'Aceptablemente', 3.99, 79.00),
-	(4, 1, 'Alto grado', 4.49, 89.00),
-	(5, 1, 'Plenamente', 5.00, 100.00);
+REPLACE INTO `escala_valoracion` (`id_escala_valoracion`, `grado_cumplimiento`, `nota_minima`) VALUES
+	(1, 'No se cumple', 0.00),
+	(2, 'Insatisfactoriamente', 3.00),
+	(3, 'Aceptablemente', 3.50),
+	(4, 'Alto grado', 4.00),
+	(5, 'Plenamente', 4.50);
 
 -- Volcando estructura para tabla proyecto_arc.evidencia
-DROP TABLE IF EXISTS `evidencia`;
 CREATE TABLE IF NOT EXISTS `evidencia` (
   `id_evidencia` int NOT NULL AUTO_INCREMENT,
   `id_condicionFK` int NOT NULL,
@@ -388,7 +385,6 @@ REPLACE INTO `evidencia` (`id_evidencia`, `id_condicionFK`, `codigo_evidencia`, 
 	(41, 9, '9.1.1.3', 'Descripción de la infraestructura tecnológica', 'Descripción de la infraestructura tecnológica por parte del operador de servicios tecnológicos.', 3);
 
 -- Volcando estructura para tabla proyecto_arc.evidencia_documental
-DROP TABLE IF EXISTS `evidencia_documental`;
 CREATE TABLE IF NOT EXISTS `evidencia_documental` (
   `id_evidencia_documental` int NOT NULL AUTO_INCREMENT,
   `id_evidenciaFK` int NOT NULL,
@@ -402,15 +398,15 @@ CREATE TABLE IF NOT EXISTS `evidencia_documental` (
   KEY `idx_documental_autoevaluacion` (`id_autoevaluacionFK`),
   CONSTRAINT `fk_documental_autoevaluacion` FOREIGN KEY (`id_autoevaluacionFK`) REFERENCES `autoevaluacion` (`id_autoevaluacion`) ON UPDATE CASCADE,
   CONSTRAINT `fk_documental_evidencia` FOREIGN KEY (`id_evidenciaFK`) REFERENCES `evidencia` (`id_evidencia`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Archivos cargados: cada uno pertenece a una evidencia y a una autoevaluación';
+) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Archivos cargados: cada uno pertenece a una evidencia y a una autoevaluación';
 
--- Volcando datos para la tabla proyecto_arc.evidencia_documental: ~0 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.evidencia_documental: ~1 rows (aproximadamente)
 REPLACE INTO `evidencia_documental` (`id_evidencia_documental`, `id_evidenciaFK`, `id_autoevaluacionFK`, `nombre_documental`, `tipo_archivo`, `ruta_archivo`, `fecha_documental`) VALUES
 	(1, 1, 1, 'pruba.pdf', 'pdf', 'documentos/pruba.pdf', '2026-12-02'),
-	(2, 1, 2, 'pdf', 'desconocido', 'documentos/pdf', '2026-12-03');
+	(2, 1, 2, 'pdf', 'desconocido', 'documentos/pdf', '2026-12-03'),
+	(3, 1, 8, 'pff', 'desconocido', 'documentos/pff', '2026-12-05');
 
 -- Volcando estructura para tabla proyecto_arc.evidencia_rol
-DROP TABLE IF EXISTS `evidencia_rol`;
 CREATE TABLE IF NOT EXISTS `evidencia_rol` (
   `id_evidencia_rol` int NOT NULL AUTO_INCREMENT,
   `id_evidenciaFK` int NOT NULL,
@@ -421,136 +417,176 @@ CREATE TABLE IF NOT EXISTS `evidencia_rol` (
   KEY `idx_evidencia_rol_rol` (`id_rolFK`),
   CONSTRAINT `fk_evidencia_rol_evidencia` FOREIGN KEY (`id_evidenciaFK`) REFERENCES `evidencia` (`id_evidencia`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_evidencia_rol_rol` FOREIGN KEY (`id_rolFK`) REFERENCES `rol` (`id_rol`) ON UPDATE CASCADE
-) ENGINE=InnoDB AUTO_INCREMENT=124 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Los 3 roles que califican cada evidencia (orden 1 a 3, como en el Excel)';
+) ENGINE=InnoDB AUTO_INCREMENT=288 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Los 3 roles que califican cada evidencia (orden 1 a 3, como en el Excel)';
 
--- Volcando datos para la tabla proyecto_arc.evidencia_rol: ~123 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.evidencia_rol: ~164 rows (aproximadamente)
 REPLACE INTO `evidencia_rol` (`id_evidencia_rol`, `id_evidenciaFK`, `id_rolFK`, `orden_rol`) VALUES
-	(1, 1, 14, 1),
-	(2, 1, 1, 2),
-	(3, 1, 13, 3),
-	(4, 2, 6, 1),
-	(5, 2, 1, 2),
-	(6, 2, 18, 3),
-	(7, 3, 4, 1),
-	(8, 3, 8, 2),
-	(9, 3, 18, 3),
-	(10, 4, 5, 1),
-	(11, 4, 1, 2),
-	(12, 4, 13, 3),
-	(13, 5, 5, 1),
-	(14, 5, 1, 2),
-	(15, 5, 14, 3),
-	(16, 6, 4, 1),
-	(17, 6, 15, 2),
-	(18, 6, 13, 3),
-	(19, 7, 1, 1),
-	(20, 7, 9, 2),
-	(21, 7, 10, 3),
-	(22, 8, 1, 1),
-	(23, 8, 2, 2),
-	(24, 8, 9, 3),
-	(25, 9, 13, 1),
-	(26, 9, 9, 2),
-	(27, 9, 10, 3),
-	(28, 10, 1, 1),
-	(29, 10, 7, 2),
-	(30, 10, 8, 3),
-	(31, 11, 4, 1),
-	(32, 11, 18, 2),
-	(33, 11, 15, 3),
-	(34, 12, 1, 1),
-	(35, 12, 19, 2),
-	(36, 12, 14, 3),
-	(37, 13, 5, 1),
-	(38, 13, 18, 2),
-	(39, 13, 15, 3),
-	(40, 14, 2, 1),
-	(41, 14, 9, 2),
-	(42, 14, 19, 3),
-	(43, 15, 1, 1),
-	(44, 15, 6, 2),
-	(45, 15, 8, 3),
-	(46, 16, 1, 1),
-	(47, 16, 13, 2),
-	(48, 16, 19, 3),
-	(49, 17, 12, 1),
-	(50, 17, 1, 2),
-	(51, 17, 5, 3),
-	(52, 18, 1, 1),
-	(53, 18, 6, 2),
-	(54, 18, 8, 3),
-	(55, 19, 1, 1),
-	(56, 19, 2, 2),
-	(57, 19, 9, 3),
-	(58, 20, 5, 1),
-	(59, 20, 9, 2),
-	(60, 20, 8, 3),
-	(61, 21, 4, 1),
-	(62, 21, 7, 2),
-	(63, 21, 14, 3),
-	(64, 22, 16, 1),
-	(65, 22, 7, 2),
-	(66, 22, 10, 3),
-	(67, 23, 5, 1),
-	(68, 23, 16, 2),
-	(69, 23, 7, 3),
-	(70, 24, 4, 1),
-	(71, 24, 1, 2),
-	(72, 24, 16, 3),
-	(73, 25, 16, 1),
-	(74, 25, 7, 2),
-	(75, 25, 8, 3),
-	(76, 26, 4, 1),
-	(77, 26, 1, 2),
-	(78, 26, 13, 3),
-	(79, 27, 4, 1),
-	(80, 27, 18, 2),
-	(81, 27, 17, 3),
-	(82, 28, 13, 1),
-	(83, 28, 16, 2),
-	(84, 28, 8, 3),
-	(85, 29, 5, 1),
-	(86, 29, 4, 2),
-	(87, 29, 11, 3),
-	(88, 30, 5, 1),
-	(89, 30, 4, 2),
-	(90, 30, 14, 3),
-	(91, 31, 6, 1),
-	(92, 31, 3, 2),
-	(93, 31, 8, 3),
-	(94, 32, 6, 1),
-	(95, 32, 2, 2),
-	(96, 32, 3, 3),
-	(97, 33, 10, 1),
-	(98, 33, 1, 2),
-	(99, 33, 8, 3),
-	(100, 34, 9, 1),
-	(101, 34, 1, 2),
-	(102, 34, 10, 3),
-	(103, 35, 6, 1),
-	(104, 35, 2, 2),
-	(105, 35, 9, 3),
-	(106, 36, 12, 1),
-	(107, 36, 1, 2),
-	(108, 36, 5, 3),
-	(109, 37, 4, 1),
-	(110, 37, 1, 2),
-	(111, 37, 3, 3),
-	(112, 38, 7, 1),
-	(113, 38, 1, 2),
-	(114, 38, 8, 3),
-	(115, 39, 6, 1),
-	(116, 39, 1, 2),
-	(117, 39, 5, 3),
-	(118, 40, 13, 1),
-	(119, 40, 1, 2),
-	(120, 40, 4, 3),
-	(121, 41, 2, 1),
-	(122, 41, 1, 2),
-	(123, 41, 3, 3);
+	(124, 1, 14, 1),
+	(125, 1, 1, 2),
+	(126, 1, 2, 3),
+	(127, 1, 13, 4),
+	(128, 2, 6, 1),
+	(129, 2, 1, 2),
+	(130, 2, 14, 3),
+	(131, 2, 18, 4),
+	(132, 3, 4, 1),
+	(133, 3, 8, 2),
+	(134, 3, 21, 3),
+	(135, 3, 18, 4),
+	(136, 4, 1, 1),
+	(137, 4, 9, 2),
+	(138, 4, 6, 3),
+	(139, 4, 5, 4),
+	(140, 5, 5, 1),
+	(141, 5, 1, 2),
+	(142, 5, 12, 3),
+	(143, 5, 13, 4),
+	(144, 6, 4, 1),
+	(145, 6, 15, 2),
+	(146, 6, 8, 3),
+	(147, 6, 13, 4),
+	(148, 7, 1, 1),
+	(149, 7, 9, 2),
+	(150, 7, 2, 3),
+	(151, 7, 10, 4),
+	(152, 8, 1, 1),
+	(153, 8, 2, 2),
+	(154, 8, 7, 3),
+	(155, 8, 9, 4),
+	(156, 9, 13, 1),
+	(157, 9, 9, 2),
+	(158, 9, 14, 3),
+	(159, 9, 10, 4),
+	(160, 10, 1, 1),
+	(161, 10, 7, 2),
+	(162, 10, 2, 3),
+	(163, 10, 8, 4),
+	(164, 11, 4, 1),
+	(165, 11, 18, 2),
+	(166, 11, 19, 3),
+	(167, 11, 15, 4),
+	(168, 12, 1, 1),
+	(169, 12, 2, 2),
+	(170, 12, 18, 3),
+	(171, 12, 19, 4),
+	(172, 13, 5, 1),
+	(173, 13, 18, 2),
+	(174, 13, 2, 3),
+	(175, 13, 15, 4),
+	(176, 14, 2, 1),
+	(177, 14, 1, 2),
+	(178, 14, 14, 3),
+	(179, 14, 19, 4),
+	(180, 15, 1, 1),
+	(181, 15, 6, 2),
+	(182, 15, 9, 3),
+	(183, 15, 8, 4),
+	(184, 16, 1, 1),
+	(185, 16, 13, 2),
+	(186, 16, 18, 3),
+	(187, 16, 19, 4),
+	(188, 17, 12, 1),
+	(189, 17, 1, 2),
+	(190, 17, 13, 3),
+	(191, 17, 5, 4),
+	(192, 18, 1, 1),
+	(193, 18, 6, 2),
+	(194, 18, 9, 3),
+	(195, 18, 8, 4),
+	(196, 19, 1, 1),
+	(197, 19, 2, 2),
+	(198, 19, 6, 3),
+	(199, 19, 9, 4),
+	(200, 20, 2, 1),
+	(201, 20, 9, 2),
+	(202, 20, 1, 3),
+	(203, 20, 8, 4),
+	(204, 21, 9, 1),
+	(205, 21, 7, 2),
+	(206, 21, 4, 3),
+	(207, 21, 14, 4),
+	(208, 22, 16, 1),
+	(209, 22, 7, 2),
+	(210, 22, 6, 3),
+	(211, 22, 10, 4),
+	(212, 23, 8, 1),
+	(213, 23, 16, 2),
+	(214, 23, 2, 3),
+	(215, 23, 7, 4),
+	(216, 24, 4, 1),
+	(217, 24, 1, 2),
+	(218, 24, 2, 3),
+	(219, 24, 16, 4),
+	(220, 25, 16, 1),
+	(221, 25, 7, 2),
+	(222, 25, 5, 3),
+	(223, 25, 8, 4),
+	(224, 26, 4, 1),
+	(225, 26, 1, 2),
+	(226, 26, 8, 3),
+	(227, 26, 13, 4),
+	(228, 27, 4, 1),
+	(229, 27, 18, 2),
+	(230, 27, 17, 3),
+	(231, 27, 15, 4),
+	(232, 28, 13, 1),
+	(233, 28, 16, 2),
+	(234, 28, 1, 3),
+	(235, 28, 8, 4),
+	(236, 29, 5, 1),
+	(237, 29, 4, 2),
+	(238, 29, 8, 3),
+	(239, 29, 11, 4),
+	(240, 30, 5, 1),
+	(241, 30, 4, 2),
+	(242, 30, 2, 3),
+	(243, 30, 14, 4),
+	(244, 31, 6, 1),
+	(245, 31, 3, 2),
+	(246, 31, 18, 3),
+	(247, 31, 8, 4),
+	(248, 32, 6, 1),
+	(249, 32, 2, 2),
+	(250, 32, 18, 3),
+	(251, 32, 3, 4),
+	(252, 33, 10, 1),
+	(253, 33, 1, 2),
+	(254, 33, 18, 3),
+	(255, 33, 8, 4),
+	(256, 34, 9, 1),
+	(257, 34, 1, 2),
+	(258, 34, 13, 3),
+	(259, 34, 10, 4),
+	(260, 35, 6, 1),
+	(261, 35, 2, 2),
+	(262, 35, 18, 3),
+	(263, 35, 9, 4),
+	(264, 36, 12, 1),
+	(265, 36, 1, 2),
+	(266, 36, 6, 3),
+	(267, 36, 5, 4),
+	(268, 37, 4, 1),
+	(269, 37, 1, 2),
+	(270, 37, 22, 3),
+	(271, 37, 3, 4),
+	(272, 38, 7, 1),
+	(273, 38, 1, 2),
+	(274, 38, 5, 3),
+	(275, 38, 8, 4),
+	(276, 39, 6, 1),
+	(277, 39, 1, 2),
+	(278, 39, 4, 3),
+	(279, 39, 5, 4),
+	(280, 40, 2, 1),
+	(281, 40, 1, 2),
+	(282, 40, 6, 3),
+	(283, 40, 4, 4),
+	(284, 41, 2, 1),
+	(285, 41, 1, 2),
+	(286, 41, 22, 3),
+	(287, 41, 3, 4);
 
 -- Volcando estructura para tabla proyecto_arc.municipio
-DROP TABLE IF EXISTS `municipio`;
 CREATE TABLE IF NOT EXISTS `municipio` (
   `id_municipio` int NOT NULL AUTO_INCREMENT,
   `id_regionalFK` int NOT NULL,
@@ -1686,7 +1722,6 @@ REPLACE INTO `municipio` (`id_municipio`, `id_regionalFK`, `nombre_municipio`) V
 	(1122, 33, 'Cumaribo');
 
 -- Volcando estructura para tabla proyecto_arc.nivel_formacion
-DROP TABLE IF EXISTS `nivel_formacion`;
 CREATE TABLE IF NOT EXISTS `nivel_formacion` (
   `id_nivel_formacion` int NOT NULL AUTO_INCREMENT,
   `nombre_nivel_formacion` varchar(60) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -1699,7 +1734,6 @@ REPLACE INTO `nivel_formacion` (`id_nivel_formacion`, `nombre_nivel_formacion`) 
 	(1, 'Tecnólogo');
 
 -- Volcando estructura para tabla proyecto_arc.programa
-DROP TABLE IF EXISTS `programa`;
 CREATE TABLE IF NOT EXISTS `programa` (
   `id_programa` int NOT NULL AUTO_INCREMENT,
   `id_centro_formacionFK` int NOT NULL,
@@ -2010,7 +2044,6 @@ REPLACE INTO `programa` (`id_programa`, `id_centro_formacionFK`, `id_areaFK`, `i
 	(285, 7, 1, 1, 'presencial', '23423-3', '23423', 'Nuevo', NULL);
 
 -- Volcando estructura para tabla proyecto_arc.regional
-DROP TABLE IF EXISTS `regional`;
 CREATE TABLE IF NOT EXISTS `regional` (
   `id_regional` int NOT NULL AUTO_INCREMENT,
   `id_direccion_nacionalFK` int NOT NULL DEFAULT '1',
@@ -2058,7 +2091,6 @@ REPLACE INTO `regional` (`id_regional`, `id_direccion_nacionalFK`, `nombre_regio
 	(33, 1, 'Vichada');
 
 -- Volcando estructura para tabla proyecto_arc.registro_calificado
-DROP TABLE IF EXISTS `registro_calificado`;
 CREATE TABLE IF NOT EXISTS `registro_calificado` (
   `id_registro_calificado` int NOT NULL AUTO_INCREMENT,
   `codigo_registro` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
@@ -2075,50 +2107,54 @@ CREATE TABLE IF NOT EXISTS `registro_calificado` (
   CONSTRAINT `fk_registro_anterior` FOREIGN KEY (`id_registro_anteriorFK`) REFERENCES `registro_calificado` (`id_registro_calificado`) ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT `fk_registro_programa` FOREIGN KEY (`id_programaFK`) REFERENCES `programa` (`id_programa`) ON UPDATE CASCADE,
   CONSTRAINT `chk_registro_fechas` CHECK ((`fecha_fin` >= `fecha_inicio`))
-) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=10 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- Volcando datos para la tabla proyecto_arc.registro_calificado: ~2 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.registro_calificado: ~9 rows (aproximadamente)
 REPLACE INTO `registro_calificado` (`id_registro_calificado`, `codigo_registro`, `fecha_inicio`, `fecha_fin`, `id_programaFK`, `id_registro_anteriorFK`) VALUES
 	(1, '23-23-23', '2026-12-02 00:00:00', '2026-12-29 23:59:59', 1, NULL),
 	(2, '76679jj', '2026-12-23 00:00:00', '2026-12-25 23:59:59', 127, NULL),
 	(3, '3455-343', '2026-12-03 00:00:00', '2033-12-02 23:59:59', 123, NULL),
 	(4, '5435-345', '2026-12-03 00:00:00', '2033-12-02 23:59:59', 122, NULL),
-	(5, '4543245-efds', '2026-12-04 00:00:00', '2033-12-03 23:59:59', 235, NULL);
+	(5, '4543245-efds', '2026-12-04 00:00:00', '2033-12-03 23:59:59', 235, NULL),
+	(6, '241432-f', '2026-12-05 00:00:00', '2033-12-04 23:59:59', 285, NULL),
+	(7, '12323fg', '2026-12-05 00:00:00', '2033-12-04 23:59:59', 235, NULL),
+	(8, '12323-23', '2026-12-05 00:00:00', '2033-12-04 23:59:59', 211, NULL),
+	(9, '2324-dsf', '2026-12-05 00:00:00', '2033-12-04 23:59:59', 211, NULL);
 
 -- Volcando estructura para tabla proyecto_arc.rol
-DROP TABLE IF EXISTS `rol`;
 CREATE TABLE IF NOT EXISTS `rol` (
   `id_rol` int NOT NULL AUTO_INCREMENT,
   `nombre_rol` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   PRIMARY KEY (`id_rol`),
   UNIQUE KEY `uq_rol_nombre` (`nombre_rol`)
-) ENGINE=InnoDB AUTO_INCREMENT=21 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Volcando datos para la tabla proyecto_arc.rol: ~20 rows (aproximadamente)
+-- Volcando datos para la tabla proyecto_arc.rol: ~19 rows (aproximadamente)
 REPLACE INTO `rol` (`id_rol`, `nombre_rol`) VALUES
-	(1, 'Instructor'),
-	(2, 'Coordinador Académico'),
-	(3, 'Dinamizador Planeación'),
-	(4, 'Egresado'),
 	(5, 'Aprendiz'),
-	(6, 'Subdirector'),
-	(7, 'Instructor SENNOVA'),
-	(8, 'Profesional Aseguramiento de la Calidad'),
-	(9, 'Equipo Pedagógico de Centro'),
-	(10, 'Profesional ENI'),
-	(11, 'Líder Contrato de Aprendizaje'),
-	(12, 'Líder Bienestar al Aprendiz'),
-	(13, 'Coordinador de Formación'),
-	(14, 'Profesional Diseño Curricular'),
-	(15, 'Líder Etapa Productiva'),
-	(16, 'Dinamizador SENNOVA'),
-	(17, 'Profesional de Emprendimiento'),
+	(20, 'Aseguramiento direccion general'),
+	(2, 'Coordinador Académico'),
 	(18, 'Coordinador de Administración Educativa'),
+	(13, 'Coordinador de Formación'),
+	(3, 'Dinamizador Planeación'),
+	(16, 'Dinamizador SENNOVA'),
 	(19, 'Dinamizador SIGA'),
-	(20, 'Aseguramiento direccion general');
+	(4, 'Egresado'),
+	(9, 'Equipo Pedagógico de Centro'),
+	(1, 'Instructor'),
+	(7, 'Instructor SENNOVA'),
+	(12, 'Líder Bienestar al Aprendiz'),
+	(11, 'Líder Contrato de Aprendizaje'),
+	(21, 'Líder Egresados'),
+	(15, 'Líder Etapa Productiva'),
+	(8, 'Profesional Aseguramiento de la Calidad'),
+	(17, 'Profesional de Emprendimiento'),
+	(14, 'Profesional Diseño Curricular'),
+	(10, 'Profesional ENI'),
+	(22, 'Servicios Tecnológicos'),
+	(6, 'Subdirector');
 
 -- Volcando estructura para tabla proyecto_arc.tipo_documento
-DROP TABLE IF EXISTS `tipo_documento`;
 CREATE TABLE IF NOT EXISTS `tipo_documento` (
   `id_tipo_documento` int NOT NULL AUTO_INCREMENT,
   `codigo` varchar(10) COLLATE utf8mb4_unicode_ci NOT NULL,
@@ -2139,7 +2175,6 @@ REPLACE INTO `tipo_documento` (`id_tipo_documento`, `codigo`, `nombre`) VALUES
 	(8, 'NIT', 'Número de Identificación Tributaria');
 
 -- Volcando estructura para tabla proyecto_arc.usuario
-DROP TABLE IF EXISTS `usuario`;
 CREATE TABLE IF NOT EXISTS `usuario` (
   `id_usuario` int NOT NULL AUTO_INCREMENT,
   `nombres_usuario` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
@@ -2167,8 +2202,70 @@ REPLACE INTO `usuario` (`id_usuario`, `nombres_usuario`, `apellidos_usuario`, `i
 	(2, 'sol', 'mirar', 1, '10234312423', 'sol@sena.edu.co', '8bb0cf6eb9b17d0f7d22b456f121257dc1254e1f01665370476383ea776df414', '2026-12-02', 7, 8),
 	(3, 'general', 'dir', 1, '1238283849', 'general@sena.edu.co', '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', '2026-12-03', 75, 20);
 
+-- Volcando estructura para vista proyecto_arc.v_escala_rangos
+-- Creando tabla temporal para superar errores de dependencia de VIEW
+CREATE TABLE `v_escala_rangos` (
+	`id_escala_valoracion` INT NOT NULL,
+	`grado_cumplimiento` VARCHAR(1) NOT NULL COLLATE 'utf8mb4_unicode_ci',
+	`nota_minima` DECIMAL(3,2) NOT NULL,
+	`nota_maxima` DECIMAL(4,2) NOT NULL,
+	`porcentaje_minimo` DECIMAL(5,2) NOT NULL,
+	`porcentaje_maximo` DECIMAL(6,2) NOT NULL
+) ENGINE=MyISAM;
+
+-- Volcando estructura para vista proyecto_arc.v_nota_autoevaluacion
+-- Creando tabla temporal para superar errores de dependencia de VIEW
+CREATE TABLE `v_nota_autoevaluacion` (
+	`id_autoevaluacion` INT NOT NULL,
+	`id_registro_calificadoFK` INT NOT NULL,
+	`condiciones_calificadas` BIGINT NOT NULL,
+	`condiciones_total` BIGINT NULL,
+	`evidencias_calificadas` DECIMAL(42,0) NOT NULL,
+	`evidencias_total` BIGINT NULL,
+	`nota_programa` DECIMAL(48,20) NULL,
+	`porcentaje` DECIMAL(33,2) NULL,
+	`grado_cumplimiento` VARCHAR(1) NULL COLLATE 'utf8mb4_unicode_ci'
+) ENGINE=MyISAM;
+
+-- Volcando estructura para vista proyecto_arc.v_nota_condicion
+-- Creando tabla temporal para superar errores de dependencia de VIEW
+CREATE TABLE `v_nota_condicion` (
+	`id_autoevaluacionFK` INT NOT NULL,
+	`id_condicion` INT NOT NULL,
+	`numero_condicion` INT NOT NULL,
+	`nombre_condicion` VARCHAR(1) NOT NULL COLLATE 'utf8mb4_unicode_ci',
+	`ponderacion_condicion` DECIMAL(5,2) NOT NULL,
+	`evidencias_calificadas` BIGINT NOT NULL,
+	`evidencias_total` BIGINT NULL,
+	`nota_condicion` DECIMAL(15,14) NULL,
+	`porcentaje` DECIMAL(6,2) NULL,
+	`aporte_al_programa` DECIMAL(24,20) NULL,
+	`grado_cumplimiento` VARCHAR(1) NULL COLLATE 'utf8mb4_unicode_ci'
+) ENGINE=MyISAM;
+
+-- Volcando estructura para vista proyecto_arc.v_nota_evidencia
+-- Creando tabla temporal para superar errores de dependencia de VIEW
+CREATE TABLE `v_nota_evidencia` (
+	`id_autoevaluacionFK` INT NOT NULL,
+	`id_evidenciaFK` INT NOT NULL,
+	`roles_que_calificaron` BIGINT NOT NULL,
+	`roles_esperados` BIGINT NULL,
+	`nota_evidencia` DECIMAL(11,10) NULL,
+	`porcentaje` DECIMAL(6,2) NULL,
+	`grado_cumplimiento` VARCHAR(1) NULL COLLATE 'utf8mb4_unicode_ci'
+) ENGINE=MyISAM;
+
+-- Volcando estructura para vista proyecto_arc.v_nota_rol_evidencia
+-- Creando tabla temporal para superar errores de dependencia de VIEW
+CREATE TABLE `v_nota_rol_evidencia` (
+	`id_autoevaluacionFK` INT NOT NULL,
+	`id_evidenciaFK` INT NOT NULL,
+	`id_rolFK` INT NOT NULL,
+	`evaluadores` BIGINT NOT NULL,
+	`nota_rol` DECIMAL(7,6) NULL
+) ENGINE=MyISAM;
+
 -- Volcando estructura para vista proyecto_arc.v_registro_estado
-DROP VIEW IF EXISTS `v_registro_estado`;
 -- Creando tabla temporal para superar errores de dependencia de VIEW
 CREATE TABLE `v_registro_estado` (
 	`id_registro_calificado` INT NOT NULL,
@@ -2180,12 +2277,31 @@ CREATE TABLE `v_registro_estado` (
 	`dias_para_vencer` INT NULL,
 	`dias_para_limite_renovacion` INT NULL,
 	`estado_registro` VARCHAR(1) NOT NULL COLLATE 'utf8mb4_general_ci'
-);
+) ENGINE=MyISAM;
+
+-- Eliminando tabla temporal y crear estructura final de VIEW
+DROP TABLE IF EXISTS `v_escala_rangos`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_escala_rangos` AS select `es`.`id_escala_valoracion` AS `id_escala_valoracion`,`es`.`grado_cumplimiento` AS `grado_cumplimiento`,`es`.`nota_minima` AS `nota_minima`,coalesce((lead(`es`.`nota_minima`) OVER (ORDER BY `es`.`nota_minima` )  - 0.01),5.00) AS `nota_maxima`,(`es`.`nota_minima` * 20) AS `porcentaje_minimo`,coalesce(((lead(`es`.`nota_minima`) OVER (ORDER BY `es`.`nota_minima` )  * 20) - 1),100) AS `porcentaje_maximo` from `escala_valoracion` `es`;
+
+-- Eliminando tabla temporal y crear estructura final de VIEW
+DROP TABLE IF EXISTS `v_nota_autoevaluacion`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_nota_autoevaluacion` AS select `t`.`id_autoevaluacion` AS `id_autoevaluacion`,`t`.`id_registro_calificadoFK` AS `id_registro_calificadoFK`,`t`.`condiciones_calificadas` AS `condiciones_calificadas`,`t`.`condiciones_total` AS `condiciones_total`,`t`.`evidencias_calificadas` AS `evidencias_calificadas`,`t`.`evidencias_total` AS `evidencias_total`,`t`.`nota_programa` AS `nota_programa`,round((`t`.`nota_programa` * 20),2) AS `porcentaje`,(select `es`.`grado_cumplimiento` from `escala_valoracion` `es` where (`es`.`nota_minima` <= round(`t`.`nota_programa`,2)) order by `es`.`nota_minima` desc limit 1) AS `grado_cumplimiento` from (select `au`.`id_autoevaluacion` AS `id_autoevaluacion`,`au`.`id_registro_calificadoFK` AS `id_registro_calificadoFK`,count(`nc`.`id_condicion`) AS `condiciones_calificadas`,(select count(0) from `condicion`) AS `condiciones_total`,coalesce(sum(`nc`.`evidencias_calificadas`),0) AS `evidencias_calificadas`,(select count(0) from `evidencia`) AS `evidencias_total`,(sum((`nc`.`nota_condicion` * `nc`.`ponderacion_condicion`)) / sum(`nc`.`ponderacion_condicion`)) AS `nota_programa` from (`autoevaluacion` `au` left join `v_nota_condicion` `nc` on((`nc`.`id_autoevaluacionFK` = `au`.`id_autoevaluacion`))) group by `au`.`id_autoevaluacion`,`au`.`id_registro_calificadoFK`) `t`;
+
+-- Eliminando tabla temporal y crear estructura final de VIEW
+DROP TABLE IF EXISTS `v_nota_condicion`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_nota_condicion` AS select `t`.`id_autoevaluacionFK` AS `id_autoevaluacionFK`,`t`.`id_condicion` AS `id_condicion`,`t`.`numero_condicion` AS `numero_condicion`,`t`.`nombre_condicion` AS `nombre_condicion`,`t`.`ponderacion_condicion` AS `ponderacion_condicion`,`t`.`evidencias_calificadas` AS `evidencias_calificadas`,`t`.`evidencias_total` AS `evidencias_total`,`t`.`nota_condicion` AS `nota_condicion`,round((`t`.`nota_condicion` * 20),2) AS `porcentaje`,((`t`.`nota_condicion` * `t`.`ponderacion_condicion`) / 100) AS `aporte_al_programa`,(select `es`.`grado_cumplimiento` from `escala_valoracion` `es` where (`es`.`nota_minima` <= round(`t`.`nota_condicion`,2)) order by `es`.`nota_minima` desc limit 1) AS `grado_cumplimiento` from (select `ne`.`id_autoevaluacionFK` AS `id_autoevaluacionFK`,`c`.`id_condicion` AS `id_condicion`,`c`.`numero_condicion` AS `numero_condicion`,`c`.`nombre_condicion` AS `nombre_condicion`,`c`.`ponderacion_condicion` AS `ponderacion_condicion`,count(0) AS `evidencias_calificadas`,(select count(0) from `evidencia` `e2` where (`e2`.`id_condicionFK` = `c`.`id_condicion`)) AS `evidencias_total`,avg(`ne`.`nota_evidencia`) AS `nota_condicion` from ((`v_nota_evidencia` `ne` join `evidencia` `e` on((`e`.`id_evidencia` = `ne`.`id_evidenciaFK`))) join `condicion` `c` on((`c`.`id_condicion` = `e`.`id_condicionFK`))) group by `ne`.`id_autoevaluacionFK`,`c`.`id_condicion`,`c`.`numero_condicion`,`c`.`nombre_condicion`,`c`.`ponderacion_condicion`) `t`;
+
+-- Eliminando tabla temporal y crear estructura final de VIEW
+DROP TABLE IF EXISTS `v_nota_evidencia`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_nota_evidencia` AS select `t`.`id_autoevaluacionFK` AS `id_autoevaluacionFK`,`t`.`id_evidenciaFK` AS `id_evidenciaFK`,`t`.`roles_que_calificaron` AS `roles_que_calificaron`,`t`.`roles_esperados` AS `roles_esperados`,`t`.`nota_evidencia` AS `nota_evidencia`,round((`t`.`nota_evidencia` * 20),2) AS `porcentaje`,(select `es`.`grado_cumplimiento` from `escala_valoracion` `es` where (`es`.`nota_minima` <= round(`t`.`nota_evidencia`,2)) order by `es`.`nota_minima` desc limit 1) AS `grado_cumplimiento` from (select `r`.`id_autoevaluacionFK` AS `id_autoevaluacionFK`,`r`.`id_evidenciaFK` AS `id_evidenciaFK`,count(0) AS `roles_que_calificaron`,(select count(0) from `evidencia_rol` `er` where (`er`.`id_evidenciaFK` = `r`.`id_evidenciaFK`)) AS `roles_esperados`,avg(`r`.`nota_rol`) AS `nota_evidencia` from `v_nota_rol_evidencia` `r` group by `r`.`id_autoevaluacionFK`,`r`.`id_evidenciaFK`) `t`;
+
+-- Eliminando tabla temporal y crear estructura final de VIEW
+DROP TABLE IF EXISTS `v_nota_rol_evidencia`;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_nota_rol_evidencia` AS select `a`.`id_autoevaluacionFK` AS `id_autoevaluacionFK`,`a`.`id_evidenciaFK` AS `id_evidenciaFK`,`u`.`id_rolFK` AS `id_rolFK`,count(0) AS `evaluadores`,avg(`a`.`nota`) AS `nota_rol` from (`asignacion_evidencia` `a` join `usuario` `u` on((`u`.`id_usuario` = `a`.`id_usuarioFK`))) where ((`a`.`estado` = 'revisada') and (`a`.`nota` is not null)) group by `a`.`id_autoevaluacionFK`,`a`.`id_evidenciaFK`,`u`.`id_rolFK`;
 
 -- Eliminando tabla temporal y crear estructura final de VIEW
 DROP TABLE IF EXISTS `v_registro_estado`;
-CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_registro_estado` AS select `rc`.`id_registro_calificado` AS `id_registro_calificado`,`rc`.`codigo_registro` AS `codigo_registro`,`rc`.`id_programaFK` AS `id_programaFK`,`rc`.`fecha_inicio` AS `fecha_inicio`,`rc`.`fecha_fin` AS `fecha_fin`,`rc`.`fecha_limite_renovacion` AS `fecha_limite_renovacion`,(to_days(cast(`rc`.`fecha_fin` as date)) - to_days(curdate())) AS `dias_para_vencer`,(to_days(`rc`.`fecha_limite_renovacion`) - to_days(curdate())) AS `dias_para_limite_renovacion`,(case when exists(select 1 from `registro_calificado` `s` where (`s`.`id_registro_anteriorFK` = `rc`.`id_registro_calificado`)) then 'renovado' when (curdate() > cast(`rc`.`fecha_fin` as date)) then 'vencido' when (curdate() >= `rc`.`fecha_limite_renovacion`) then 'por_renovar' else 'vigente' end) AS `estado_registro` from `registro_calificado` `rc`
-;
+CREATE ALGORITHM=UNDEFINED SQL SECURITY DEFINER VIEW `v_registro_estado` AS select `rc`.`id_registro_calificado` AS `id_registro_calificado`,`rc`.`codigo_registro` AS `codigo_registro`,`rc`.`id_programaFK` AS `id_programaFK`,`rc`.`fecha_inicio` AS `fecha_inicio`,`rc`.`fecha_fin` AS `fecha_fin`,`rc`.`fecha_limite_renovacion` AS `fecha_limite_renovacion`,(to_days(cast(`rc`.`fecha_fin` as date)) - to_days(curdate())) AS `dias_para_vencer`,(to_days(`rc`.`fecha_limite_renovacion`) - to_days(curdate())) AS `dias_para_limite_renovacion`,(case when exists(select 1 from `registro_calificado` `s` where (`s`.`id_registro_anteriorFK` = `rc`.`id_registro_calificado`)) then 'renovado' when (curdate() > cast(`rc`.`fecha_fin` as date)) then 'vencido' when (curdate() >= `rc`.`fecha_limite_renovacion`) then 'por_renovar' else 'vigente' end) AS `estado_registro` from `registro_calificado` `rc`;
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;
