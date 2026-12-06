@@ -4,6 +4,7 @@
 # aprendices, subdirectores, etc.). Desde aquí:
 #   1) ven las evidencias que Calidad les asignó
 #   2) califican cada evidencia con una NOTA de 0 a 5 (con decimales)
+#   3) corrigen una nota ya puesta mientras la autoevaluación siga abierta (en_curso)
 #
 # Cómo se califica:
 #   - El evaluador escribe una nota libre entre 0 y 5 (ej. 3.4 o 4,9).
@@ -29,12 +30,13 @@ def menu(usuario):
     id_usuario = usuario["id"]
     nombre = usuario["nombres"]
 
-    # El menú se repite hasta que elija la opción 3 (Salir)
+    # El menú se repite hasta que elija la opción 4 (Salir)
     while True:
         print(f"\n===== PANEL EVALUADOR: {nombre} =====")
         print("1 - Ver mis evidencias asignadas")
         print("2 - Calificar una evidencia")
-        print("3 - Salir")
+        print("3 - Corregir una calificación")
+        print("4 - Salir")
 
         opcion = input("Elige una opción: ").strip()
 
@@ -43,6 +45,8 @@ def menu(usuario):
         elif opcion == "2":
             calificar_evidencia(id_usuario)
         elif opcion == "3":
+            corregir_calificacion(id_usuario)
+        elif opcion == "4":
             # break sale del while y se vuelve al menú anterior
             break
         else:
@@ -116,7 +120,8 @@ def ver_mis_evidencias(id_usuario):
                a.nota,
                (SELECT es.grado_cumplimiento FROM escala_valoracion es
                 WHERE es.nota_minima <= ROUND(a.nota, 2)
-                ORDER BY es.nota_minima DESC LIMIT 1) AS nivel
+                ORDER BY es.nota_minima DESC LIMIT 1) AS nivel,
+               a.observacion_evaluador
         FROM asignacion_evidencia a
         INNER JOIN evidencia e ON a.id_evidenciaFK = e.id_evidencia
         INNER JOIN condicion c ON e.id_condicionFK = c.id_condicion
@@ -154,9 +159,12 @@ def ver_mis_evidencias(id_usuario):
         # Solo se muestra la nota si ya fue calificada (porcentaje = nota x 20)
         if a[9] is not None:
             print(f"     Mi calificación: {a[9]:.2f} → {a[10]} ({a[9] * 20:.0f}%)")
-        # Solo se muestra la observación si tiene algo escrito
+        # a[11]=lo que escribió el evaluador al calificar
+        if a[11]:
+            print(f"     Mi observación: {a[11]}")
+        # Solo se muestra la observación de Calidad si tiene algo escrito
         if a[5]:
-            print(f"     Observación: {a[5]}")
+            print(f"     Observación de Calidad: {a[5]}")
     ui.pausa()
 
 
@@ -174,6 +182,7 @@ def calificar_evidencia(id_usuario):
         INNER JOIN registro_calificado rc ON au.id_registro_calificadoFK = rc.id_registro_calificado
         INNER JOIN programa p ON rc.id_programaFK = p.id_programa
         WHERE a.id_usuarioFK = %s AND a.estado = 'cargada'
+          AND au.estado_autoevaluacion = 'en_curso'
         ORDER BY c.numero_condicion, e.orden_evidencia
     """, (id_usuario,))
 
@@ -257,6 +266,8 @@ def calificar_evidencia(id_usuario):
             observacion_evaluador = %s,
             fecha_calificacion = NOW()
         WHERE id_asignacion = %s AND id_usuarioFK = %s AND estado = 'cargada'
+          AND id_autoevaluacionFK IN (SELECT id_autoevaluacion FROM autoevaluacion
+                                      WHERE estado_autoevaluacion = 'en_curso')
     """
     try:
         ui.barra_carga("Calificando")
@@ -273,4 +284,88 @@ def calificar_evidencia(id_usuario):
         # rollback = deshacer lo que se alcanzó a escribir
         database.rollback()
         print("❌ Error al calificar:", e)
+    ui.pausa()
+
+
+def corregir_calificacion(id_usuario):
+    # Cambia la nota de una evidencia que YA calificaste. Solo mientras la autoevaluación
+    # siga abierta (en_curso): una autoevaluación cerrada ya no admite cambios.
+    # La asignación sigue 'revisada'; solo se actualiza la nota, la observación y la fecha.
+    cursor.execute("""
+        SELECT a.id_asignacion, e.codigo_evidencia, e.nombre_evidencia, p.nombre_programa,
+               au.nombre_autoevaluacion, au.numero_autoevaluacion, a.nota, a.observacion_evaluador
+        FROM asignacion_evidencia a
+        INNER JOIN evidencia e ON a.id_evidenciaFK = e.id_evidencia
+        INNER JOIN condicion c ON e.id_condicionFK = c.id_condicion
+        INNER JOIN autoevaluacion au ON a.id_autoevaluacionFK = au.id_autoevaluacion
+        INNER JOIN registro_calificado rc ON au.id_registro_calificadoFK = rc.id_registro_calificado
+        INNER JOIN programa p ON rc.id_programaFK = p.id_programa
+        WHERE a.id_usuarioFK = %s AND a.estado = 'revisada'
+          AND au.estado_autoevaluacion = 'en_curso'
+        ORDER BY c.numero_condicion, e.orden_evidencia
+    """, (id_usuario,))
+    calificadas = cursor.fetchall()
+
+    if not calificadas:
+        print("\nNo tienes calificaciones que se puedan corregir "
+              "(solo se corrigen las de autoevaluaciones abiertas).")
+        ui.pausa()
+        return
+
+    # r[0]=id_asignacion r[1]=código r[2]=nombre r[3]=programa r[4]=nombre auto
+    # r[5]=número auto r[6]=nota actual r[7]=observación actual
+    opciones = [
+        (r[0], f"[{r[1]}] {r[2]}  — {r[3]} | {autoevaluaciones.etiqueta(r[5], r[4])} | nota {r[6]:.2f}")
+        for r in calificadas
+    ]
+    id_asignacion = ui.elegir_opcion("¿Cuál calificación vas a corregir?", opciones)
+    if id_asignacion is None:
+        return
+    elegida = next(r for r in calificadas if r[0] == id_asignacion)
+    codigo, nota_actual, obs_actual = elegida[1], elegida[6], elegida[7] or ""
+
+    print(f"\n=== [{codigo}] {elegida[2]} ===")
+    print(f"Calificación actual: {nota_actual:.2f} → {nivel_de_nota(nota_actual)}")
+    if obs_actual:
+        print(f"Observación actual: {obs_actual}")
+
+    mostrar_escala()
+    nota = pedir_nota()
+    if nota is None:
+        print("No se cambió la calificación.")
+        return
+    if nota == nota_actual:
+        print("Esa es la misma nota que ya tenías; no hay nada que corregir.")
+        ui.pausa()
+        return
+
+    nivel = nivel_de_nota(nota)
+    print(f"\n  Nota {nota_actual:.2f}  →  {nota:.2f}  ({nivel}, {nota * 20:.0f}%)")
+    obs = input("Observación (Enter = dejar la anterior): ").strip() or obs_actual
+
+    resp = input(f"¿Cambiar la nota de [{codigo}] a {nota:.2f}? (si/no) [no]: ").strip().lower()
+    if resp not in ("si", "sí", "s"):
+        print("No se cambió la calificación.")
+        return
+
+    try:
+        # Solo el dueño, solo si sigue 'revisada' y la autoevaluación sigue abierta
+        cursor.execute(
+            """UPDATE asignacion_evidencia
+               SET nota = %s, observacion_evaluador = %s, fecha_calificacion = NOW()
+               WHERE id_asignacion = %s AND id_usuarioFK = %s AND estado = 'revisada'
+                 AND id_autoevaluacionFK IN (SELECT id_autoevaluacion FROM autoevaluacion
+                                             WHERE estado_autoevaluacion = 'en_curso')""",
+            (nota, obs, id_asignacion, id_usuario)
+        )
+        if cursor.rowcount == 0:
+            database.rollback()
+            print("❌ No se pudo corregir: la calificación ya no está disponible "
+                  "(Calidad la reabrió o la autoevaluación se cerró).")
+        else:
+            database.commit()
+            print(f"✅ Calificación corregida: {nota:.2f} → {nivel}")
+    except Exception as e:
+        database.rollback()
+        print("❌ Error al corregir:", e)
     ui.pausa()
