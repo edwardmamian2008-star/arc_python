@@ -4,6 +4,7 @@ __pycache__/
 .env
 .venv
 venv/
+~$*
 
 
 ## cosas que no quiero subir al remoto 
