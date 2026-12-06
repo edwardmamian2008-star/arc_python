@@ -6,6 +6,8 @@ import calidad.evidencias as evidencias
 import calidad.asignaciones as asignaciones
 # Submenú: ver, notas, crear, cerrar, renombrar y ajustar fechas de autoevaluaciones
 import calidad.gestion_autoevaluaciones as gestion_autoevaluaciones
+# Panel del evaluador: Aseguramiento también califica las evidencias que le tocan
+import evaluador.evaluador as evaluador
 from utils import ui
 
 def menu(usuario):
@@ -23,7 +25,8 @@ def menu(usuario):
   6 - Asignar evidencia a un usuario
   7 - Gestionar asignaciones
   8 - Alertas de renovación
-  9 - Salir
+  9 - Calificar mis evidencias (panel del evaluador)
+  10 - Salir
 """)
         opcion = input("Elige una opción: ").strip()
 
@@ -47,7 +50,10 @@ def menu(usuario):
                 print("\nNo tienes alertas de renovación pendientes.")
             ui.pausa()
         elif opcion == "9":
+            # Abre el mismo panel que ven los demás roles: sus evidencias asignadas
+            evaluador.menu(usuario)
+        elif opcion == "10":
             print("Hasta pronto")
             break
         else:
-            print("Opción no válida") 
+            print("Opción no válida")
