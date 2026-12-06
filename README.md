@@ -102,3 +102,25 @@ falta lo de autoevaluacion , crearla .,
 plan de mejoramiento si la nota esta por debajo de 4 , en evidencia , o condicion , 
 
 revisar si se aumentan los 2 roles que aparcen en el exel nuevos 
+
+## quedo listo y contexto de cambios de 
+calidad/selectores.py
+Líneas	Qué es
+115	elegir_evidencia(pregunta, id_auto=None): ahora recibe la autoevaluación
+123-134	La barra "Condiciones completas: 3/9" y el ✅/⬜ de cada condición
+147-153	Consulta de las evidencias que marca si ya tienen documento (EXISTS)
+162	El ✅/⬜ de cada evidencia en la lista
+
+
+
+evaluadores_por_evidencia NO es “cuántas evidencias puede calificar una persona”.
+Es: “cuántas personas de ese rol califican cada evidencia”.
+
+Función Qué hace copiar_roles(id_auto)
+Al crear una autoevaluación, copia la plantilla (evidencia_rol) a autoevaluacion_evidencia_rol con los cupos de cada rol. Son 164 filas (41 evidencias × 4 roles).
+
+sincronizar_asignaciones(id_auto)Crea las asignaciones que faltan. Por cada evidencia y rol, mira cuántos cupos pide y elige a las personas de ese rol (del mismo centro) con menos carga. No toca lo ya asignado. Se puede correr muchas veces sin duplicar.
+
+resumen_reparto(id_auto)Resume por rol: cuántas personas hay, en cuántas evidencias ya se cubrieron los cupos, en cuántas no hay nadie.
+
+carga_evaluadores(id_auto)Lista qué le tocó a cada persona (cuántas asignadas y cuántas ya calificadas).|
