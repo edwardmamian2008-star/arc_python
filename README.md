@@ -113,8 +113,8 @@ Líneas	Qué es
 
 
 
-evaluadores_por_evidencia NO es “cuántas evidencias puede calificar una persona”.
-Es: “cuántas personas de ese rol califican cada evidencia”.
+
+
 
 Función Qué hace copiar_roles(id_auto)
 Al crear una autoevaluación, copia la plantilla (evidencia_rol) a autoevaluacion_evidencia_rol con los cupos de cada rol. Son 164 filas (41 evidencias × 4 roles).
@@ -124,3 +124,6 @@ sincronizar_asignaciones(id_auto)Crea las asignaciones que faltan. Por cada evid
 resumen_reparto(id_auto)Resume por rol: cuántas personas hay, en cuántas evidencias ya se cubrieron los cupos, en cuántas no hay nadie.
 
 carga_evaluadores(id_auto)Lista qué le tocó a cada persona (cuántas asignadas y cuántas ya calificadas).|
+
+
+queda pendiente lo de registro general , 
