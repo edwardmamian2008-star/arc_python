@@ -10,15 +10,18 @@ import usuarios.usuario as modelo          # clase Usuario (modelo)
 import calidad.calidad as calidad          # menú del área de Calidad
 import evaluador.evaluador as evaluador    # menú del evaluador
 import calidad_dir_general.calidad_general as calidad_general  # menú de Aseguramiento dirección general
+import calidad.reparto as reparto  # asignación automática al registrarse / entrar
 
 
-# Roles exclusivos de Calidad (con el nombre exacto de tu base de datos)
+# Roles que usan el menú de Calidad (con el nombre exacto de tu base de datos)
 # Es un set (conjunto): sirve para preguntar rápido "¿este rol está aquí?".
 # OJO: los nombres deben ser idénticos a los de la tabla `rol`, si no, no coinciden.
+# Por ahora SOLO Aseguramiento usa el menú de Calidad. Los otros 21 roles entran
+# directo al panel del evaluador (incluidos Dinamizador Planeación y Dinamizador SIGA,
+# que antes iban a Calidad). Aseguramiento también puede calificar sus evidencias
+# desde su menú ("Calificar mis evidencias").
 ROLES_CALIDAD = {
     "Profesional Aseguramiento de la Calidad",
-    "Dinamizador Planeación",
-    "Dinamizador SIGA",
 }
 
 # Rol de Aseguramiento de la Calidad a nivel nacional (dirección general).
@@ -95,6 +98,11 @@ class Acciones:
         # registrar() devuelve [filas_insertadas, usuario]; >= 1 significa que sí se guardó
         if resultado[0] >= 1:
             print(f"\nPerfecto {nombres}, te registraste con el email {email}")
+            # Si hay autoevaluaciones abiertas en su centro, se le asignan
+            # las evidencias que le correspondan según su rol (sin sobrecargar).
+            nuevas = reparto.sincronizar_centro(id_centro)
+            if nuevas:
+                print(f"   → Se te asignaron {nuevas} evidencias automáticamente.")
             return True
 
         print("\nNo se pudo completar el registro.")
@@ -139,7 +147,12 @@ class Acciones:
             print(f"Ingreso registrado el {datos['fecha']}")
 
             rol = datos["nombre_rol"]
-            
+
+            # Antes de abrir el menú: completar asignaciones pendientes del centro.
+            # Si se registró alguien más o se creó una autoevaluación, aquí se reparte.
+            # No interrumpe el login si falla (sincronizar_centro ya traga el error).
+            reparto.sincronizar_centro(datos["id_centro"])
+
             # --- LÓGICA DE MENÚS ---
             # El rol decide qué ve la persona:
             if rol == ROL_GENERAL:

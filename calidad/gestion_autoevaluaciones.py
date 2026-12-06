@@ -11,6 +11,8 @@
 #   - Al crearla queda ABIERTA (en_curso): ya se pueden subir, asignar y calificar
 #     evidencias.
 #   - Al CERRAR la 1 (solo si está completa) se ofrece crear la 2 en ese momento
+#     "Completa" = todas las evidencias con documento y con TODOS sus roles calificados.
+#     No hay excepciones: si falta un rol por calificar, no se puede cerrar.
 #     (o dejarla para después).
 #   - Las fechas programadas (a los 30 y 60 meses) se calculan solas desde el
 #     inicio del registro y se muestran para que se vea cuánto tiempo hay.
@@ -25,6 +27,7 @@ import calidad.fechas as fechas
 import calidad.ajustes as ajustes
 import calidad.autoevaluaciones as autoevaluaciones
 import calidad.selectores as selectores
+import calidad.reparto as reparto
 
 connect = conexion.conectar()
 database = connect[0]
@@ -41,6 +44,7 @@ ETIQUETAS_ESTADO = {
 
 def menu(usuario):
     # Submenú de autoevaluaciones.
+    # Se mantiene "Crear autoevaluación" (sugerencia del equipo de desarrollo).
     while True:
         print("""
 ===== AUTOEVALUACIONES =====
@@ -50,7 +54,8 @@ def menu(usuario):
   4 - Cerrar una autoevaluación
   5 - Cambiar el nombre de una autoevaluación
   6 - Ajustar fechas de autoevaluación
-  7 - Volver
+  7 - Ver reparto de evaluadores
+  8 - Volver
 """)
         opcion = input("Elige una opción: ").strip()
 
@@ -67,6 +72,8 @@ def menu(usuario):
         elif opcion == "6":
             ajustes.ajustar_fecha_autoevaluacion(usuario)
         elif opcion == "7":
+            ver_reparto(usuario)
+        elif opcion == "8":
             break
         else:
             print("Opción no válida")
@@ -322,6 +329,19 @@ def crear_autoevaluacion(usuario):
     ui.pausa()
 
 
+def _mostrar_faltantes(faltantes, limite=12):
+    # Lista qué le falta a cada evidencia incompleta (máximo "limite" para no llenar la pantalla)
+    print("\n   Lo que falta:")
+    for codigo, nombre, tiene_doc, notas, roles in faltantes[:limite]:
+        print(f"   ▸ [{codigo}] {nombre}")
+        if not tiene_doc:
+            print("        - sin documento")
+        for rol, motivo in roles:
+            print(f"        - {rol}: {motivo}")
+    if len(faltantes) > limite:
+        print(f"   ... y {len(faltantes) - limite} evidencia(s) más.")
+
+
 def cerrar_autoevaluacion(usuario):
     # en_curso -> cerrada, solo si está completa.
     # Después se ofrece crear la siguiente (la 2) ahí mismo, o dejarla para después.
@@ -341,12 +361,15 @@ def cerrar_autoevaluacion(usuario):
         ui.pausa()
         return
 
-    # Solo se cierra si TODAS las evidencias tienen documento y calificación
+    # Solo se cierra si TODAS las evidencias tienen documento y TODOS sus roles calificaron.
+    # No hay excepciones: si falta algo, se muestra qué es y no se cierra.
     total, completas, sin_doc, sin_cal = autoevaluaciones.avance_autoevaluacion(id_auto)
     if completas < total:
+        faltantes = autoevaluaciones.evidencias_incompletas(id_auto)
         print(f"\n❌ No se puede cerrar '{etiq}': está incompleta.")
         print(f"   Evidencias completas: {completas} de {total}")
-        print(f"   Sin documento: {sin_doc} | Sin calificar (o sin asignar): {sin_cal}")
+        print(f"   Sin documento: {sin_doc} | Con roles sin calificar (o sin asignar): {sin_cal}")
+        _mostrar_faltantes(faltantes)
         ui.pausa()
         return
 
@@ -407,4 +430,46 @@ def renombrar_autoevaluacion(usuario):
     except Exception as e:
         database.rollback()
         print("❌ Error al cambiar el nombre:", e)
+    ui.pausa()
+
+
+def ver_reparto(usuario):
+    # Muestra cómo va el reparto automático de una autoevaluación:
+    # por rol (personas registradas, evidencias cubiertas, evidencias sin nadie)
+    # y por persona (cuántas le tocaron y cuántas ya calificó).
+    # No quita ni cambia la lógica de crear/cerrar autoevaluaciones.
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
+    if not id_auto:
+        return
+
+    # Por si la autoevaluación se creó antes del fix de columnas: completa roles y asignaciones
+    try:
+        nuevas = reparto.sincronizar_asignaciones(id_auto)
+        database.commit()
+        if nuevas:
+            print(f"\n(Se completaron {nuevas} asignaciones que faltaban.)")
+    except Exception as e:
+        database.rollback()
+        print(f"⚠️  No se pudo sincronizar el reparto: {e}")
+
+    print("\n===== REPARTO POR ROL =====")
+    print(f"{'Rol':<40} {'Personas':>8} {'Evidencias':>10} {'Cubiertas':>10} {'Sin nadie':>10}")
+    print("-" * 80)
+    filas = reparto.resumen_reparto(id_auto)
+    if not filas:
+        print("  (sin reglas de roles en esta autoevaluación)")
+    else:
+        for nombre, personas, evid, ok, nadie in filas:
+            print(f"{nombre:<40} {personas:>8} {evid:>10} {ok:>10} {nadie:>10}")
+
+    print("\n===== CARGA POR EVALUADOR =====")
+    carga = reparto.carga_evaluadores(id_auto)
+    if not carga:
+        print("  (nadie tiene asignaciones todavía)")
+    else:
+        print(f"{'Nombre':<30} {'Rol':<35} {'Asignadas':>9} {'Calificadas':>11}")
+        print("-" * 90)
+        for nombres, apellidos, rol, asig, cal in carga:
+            print(f"{(nombres + ' ' + (apellidos or '')):<30} {rol:<35} {asig:>9} {cal:>11}")
+
     ui.pausa()
