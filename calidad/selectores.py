@@ -112,22 +112,52 @@ def elegir_hasta_autoevaluacion(id_centro=None, requiere_en_curso=False):
     return id_registro, id_auto
 
 
-def elegir_evidencia(pregunta):
+def elegir_evidencia(pregunta, id_auto=None):
     # Condición -> Evidencia. Devuelve el id de la evidencia o None.
-    condiciones = listas.listar_condiciones()
+    # Si se pasa id_auto (la autoevaluación con la que se está trabajando), se muestran
+    # CHULITOS de avance de documentos:
+    #   ✅ = ya tiene documento (condición completa si todas sus evidencias lo tienen)
+    #   ⬜ = falta documento
+    # y arriba una barra "Condiciones completas: 3/9" que dice COMPLETO al llegar a 9/9.
+    if id_auto is None:
+        condiciones = listas.listar_condiciones()
+    else:
+        avance = autoevaluaciones.avance_condiciones(id_auto)
+        completas = sum(1 for c in avance if c[3] > 0 and c[4] >= c[3])
+        print("\nAvance de documentos por condición:")
+        ui.mostrar_progreso("Condiciones completas", completas, len(avance))
+        # c[0]=id c[1]=número c[2]=nombre c[3]=total evidencias c[4]=con documento
+        condiciones = [
+            (c[0], f"{'✅' if c[3] > 0 and c[4] >= c[3] else '⬜'} ({c[1]}) {c[2]}  — {c[4]}/{c[3]} evidencias")
+            for c in avance
+        ]
     id_condicion = ui.elegir_opcion("Condiciones", condiciones)
     if id_condicion is None:
         return None
 
-    # Solo las evidencias que pertenecen a la condición elegida
-    cursor.execute(
-        """SELECT id_evidencia, codigo_evidencia, nombre_evidencia
-           FROM evidencia WHERE id_condicionFK = %s""",
-        (id_condicion,)
-    )
+    # Solo las evidencias que pertenecen a la condición elegida.
+    # El 4º dato (tiene_doc) vale 1 si la evidencia ya tiene documento en esta autoevaluación.
+    if id_auto is None:
+        cursor.execute(
+            """SELECT id_evidencia, codigo_evidencia, nombre_evidencia, 0
+               FROM evidencia WHERE id_condicionFK = %s ORDER BY orden_evidencia""",
+            (id_condicion,)
+        )
+    else:
+        cursor.execute(
+            """SELECT e.id_evidencia, e.codigo_evidencia, e.nombre_evidencia,
+                      EXISTS (SELECT 1 FROM evidencia_documental d
+                              WHERE d.id_evidenciaFK = e.id_evidencia
+                                AND d.id_autoevaluacionFK = %s)
+               FROM evidencia e WHERE e.id_condicionFK = %s ORDER BY e.orden_evidencia""",
+            (id_auto, id_condicion)
+        )
     evidencias = cursor.fetchall()
     if not evidencias:
         print("Esa condición no tiene evidencias")
         return None
-    opciones_evid = [(e[0], f"[{e[1]}] {e[2]}") for e in evidencias]
+    if id_auto is None:
+        opciones_evid = [(e[0], f"[{e[1]}] {e[2]}") for e in evidencias]
+    else:
+        opciones_evid = [(e[0], f"{'✅' if e[3] else '⬜'} [{e[1]}] {e[2]}") for e in evidencias]
     return ui.elegir_opcion(pregunta, opciones_evid)

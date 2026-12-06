@@ -40,7 +40,7 @@ def asignar_evidencia_a_usuario(usuario_actual):
     if not id_auto:
         return
 
-    id_evid = selectores.elegir_evidencia("¿Qué evidencia vas a asignar?")
+    id_evid = selectores.elegir_evidencia("¿Qué evidencia vas a asignar?", id_auto)
     if id_evid is None:
         return
 

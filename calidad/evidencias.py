@@ -27,9 +27,12 @@ def subir_evidencias(usuario):
     print("\nAvance de documentos de esta autoevaluación:")
     ui.mostrar_progreso("Evidencias con documento", con_doc, total)
 
-    id_evid = selectores.elegir_evidencia("¿A qué evidencia le vas a subir el documento?")
+    id_evid = selectores.elegir_evidencia("¿A qué evidencia le vas a subir el documento?", id_auto)
     if id_evid is None:
         return
+
+    # Avance de la condición ANTES de subir (para avisar si este documento la completa)
+    cond_antes = autoevaluaciones.avance_condicion_de_evidencia(id_auto, id_evid)
 
     # --- 6. Subir archivo ---
     # IMPORTANTE: aquí NO se copia ningún archivo real; solo se guarda el
@@ -66,6 +69,10 @@ def subir_evidencias(usuario):
         # Avance ya actualizado (después del commit). Si están todas, se avisa.
         total, con_doc = autoevaluaciones.avance_documentos(id_auto)
         ui.mostrar_progreso("Evidencias con documento", con_doc, total)
+        # Si con este documento la condición quedó completa, se avisa (solo la primera vez)
+        num_c, nom_c, tot_c, doc_c = autoevaluaciones.avance_condicion_de_evidencia(id_auto, id_evid)
+        if doc_c >= tot_c and cond_antes[3] < cond_antes[2]:
+            print(f"  ✅ Condición ({num_c}) {nom_c}: COMPLETA ({doc_c}/{tot_c} evidencias con documento)")
         if total > 0 and con_doc >= total:
             print("  🎉 Ya están cargadas TODAS las evidencias de esta autoevaluación.")
     except Exception as err:

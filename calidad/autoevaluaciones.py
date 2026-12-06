@@ -95,6 +95,47 @@ def avance_documentos(id_auto):
     return int(f[0] or 0), int(f[1] or 0)
 
 
+def avance_condiciones(id_auto):
+    # Avance de DOCUMENTOS por condición en una autoevaluación (para los chulitos).
+    # Devuelve una fila por condición: (id_condicion, numero, nombre, total_evidencias,
+    # evidencias_con_documento). Una condición está COMPLETA cuando todas sus
+    # evidencias tienen al menos un documento subido.
+    cursor.execute(
+        """SELECT c.id_condicion, c.numero_condicion, c.nombre_condicion,
+                  COUNT(e.id_evidencia),
+                  COALESCE(SUM(EXISTS (SELECT 1 FROM evidencia_documental d
+                                       WHERE d.id_evidenciaFK = e.id_evidencia
+                                         AND d.id_autoevaluacionFK = %s)), 0)
+           FROM condicion c
+           LEFT JOIN evidencia e ON e.id_condicionFK = c.id_condicion
+           GROUP BY c.id_condicion, c.numero_condicion, c.nombre_condicion
+           ORDER BY c.numero_condicion""",
+        (id_auto,)
+    )
+    return [(f[0], f[1], f[2], int(f[3] or 0), int(f[4] or 0)) for f in cursor.fetchall()]
+
+
+def avance_condicion_de_evidencia(id_auto, id_evid):
+    # Avance de documentos de LA CONDICIÓN a la que pertenece una evidencia.
+    # Devuelve (numero_condicion, nombre_condicion, total_evidencias, con_documento).
+    # Sirve para avisar "condición completa" justo cuando se sube el último documento.
+    cursor.execute(
+        """SELECT c.numero_condicion, c.nombre_condicion,
+                  COUNT(e2.id_evidencia),
+                  COALESCE(SUM(EXISTS (SELECT 1 FROM evidencia_documental d
+                                       WHERE d.id_evidenciaFK = e2.id_evidencia
+                                         AND d.id_autoevaluacionFK = %s)), 0)
+           FROM evidencia e
+           INNER JOIN condicion c ON c.id_condicion = e.id_condicionFK
+           INNER JOIN evidencia e2 ON e2.id_condicionFK = c.id_condicion
+           WHERE e.id_evidencia = %s
+           GROUP BY c.numero_condicion, c.nombre_condicion""",
+        (id_auto, id_evid)
+    )
+    f = cursor.fetchone()
+    return f[0], f[1], int(f[2] or 0), int(f[3] or 0)
+
+
 def roles_de_evidencia(id_auto, id_evid):
     # Los roles que califican una evidencia (los de la tabla evidencia_rol, en el
     # orden del Excel) y CUÁNTAS personas de cada rol ya tienen asignada esa
@@ -177,3 +218,4 @@ def cerrar_autoevaluacion(id_auto):
            WHERE id_autoevaluacion = %s AND estado_autoevaluacion = 'en_curso'""",
         (id_auto,)
     )
+    

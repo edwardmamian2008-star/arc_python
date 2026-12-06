@@ -14,6 +14,8 @@
 #     (o dejarla para después).
 #   - Las fechas programadas (a los 30 y 60 meses) se calculan solas desde el
 #     inicio del registro y se muestran para que se vea cuánto tiempo hay.
+#   - "Ver notas" muestra la nota por condición y la nota del programa (vistas v_nota_*),
+#     con cuántos roles calificaron cada evidencia.
 # ============================================================================
 import datetime
 import config.conexion as conexion
@@ -43,25 +45,28 @@ def menu(usuario):
         print("""
 ===== AUTOEVALUACIONES =====
   1 - Ver autoevaluaciones de un programa
-  2 - Crear autoevaluación
-  3 - Cerrar una autoevaluación
-  4 - Cambiar el nombre de una autoevaluación
-  5 - Ajustar fechas de autoevaluación
-  6 - Volver
+  2 - Ver notas de una autoevaluación
+  3 - Crear autoevaluación
+  4 - Cerrar una autoevaluación
+  5 - Cambiar el nombre de una autoevaluación
+  6 - Ajustar fechas de autoevaluación
+  7 - Volver
 """)
         opcion = input("Elige una opción: ").strip()
 
         if opcion == "1":
             ver_autoevaluaciones(usuario)
         elif opcion == "2":
-            crear_autoevaluacion(usuario)
+            ver_notas_autoevaluacion(usuario)
         elif opcion == "3":
-            cerrar_autoevaluacion(usuario)
+            crear_autoevaluacion(usuario)
         elif opcion == "4":
-            renombrar_autoevaluacion(usuario)
+            cerrar_autoevaluacion(usuario)
         elif opcion == "5":
-            ajustes.ajustar_fecha_autoevaluacion(usuario)
+            renombrar_autoevaluacion(usuario)
         elif opcion == "6":
+            ajustes.ajustar_fecha_autoevaluacion(usuario)
+        elif opcion == "7":
             break
         else:
             print("Opción no válida")
@@ -124,6 +129,7 @@ def _mostrar_registro(id_registro, con_avance=False):
             total, completas, sin_doc, sin_cal = autoevaluaciones.avance_autoevaluacion(a[0])
             print(f"        Evidencias completas: {completas} de {total}"
                   f"  (sin documento: {sin_doc} | sin calificar: {sin_cal})")
+            print(f"        {_resumen_nota(a[0])}")
     return estado, inicio_f
 
 
@@ -148,6 +154,102 @@ def ver_autoevaluaciones(usuario):
     for id_registro in registros:
         _mostrar_registro(id_registro, con_avance=True)
     ui.pausa()
+
+
+def _resumen_nota(id_auto):
+    # Una línea con la nota del programa en esta autoevaluación (vista v_nota_autoevaluacion).
+    # PARCIAL = todavía faltan evidencias por calificar o roles por calificar.
+    cursor.execute(
+        """SELECT nota_programa, porcentaje, grado_cumplimiento,
+                  evidencias_calificadas, evidencias_total
+           FROM v_nota_autoevaluacion WHERE id_autoevaluacion = %s""",
+        (id_auto,)
+    )
+    f = cursor.fetchone()
+    if not f or f[0] is None:
+        return "Nota del programa: sin calificaciones todavía"
+    # Evidencias donde calificaron menos roles de los que se esperan (ej. 3 de 4)
+    cursor.execute(
+        """SELECT COUNT(*) FROM v_nota_evidencia
+           WHERE id_autoevaluacionFK = %s AND roles_que_calificaron < roles_esperados""",
+        (id_auto,)
+    )
+    con_roles_faltantes = cursor.fetchone()[0]
+    completa = f[3] >= f[4] and con_roles_faltantes == 0
+    estado = "COMPLETA" if completa else "PARCIAL"
+    return f"Nota del programa: {f[0]:.2f} / 5  ({f[1]:.0f}%) — {f[2]}  [{estado}]"
+
+
+def ver_notas_autoevaluacion(usuario):
+    # Notas de una autoevaluación: por condición y la del programa. Después se puede
+    # abrir el detalle de una condición para ver cada evidencia y cuántos roles la calificaron.
+    # Todo sale de las vistas v_nota_* (se recalculan solas cuando alguien califica).
+    id_registro, id_auto = selectores.elegir_hasta_autoevaluacion(usuario["id_centro"])
+    if not id_auto:
+        return
+    nombre, numero, estado, _, _ = _datos(id_auto)
+
+    # Una fila por condición, con o sin notas todavía (LEFT JOIN)
+    cursor.execute(
+        """SELECT c.id_condicion, c.numero_condicion, c.nombre_condicion, c.ponderacion_condicion,
+                  COALESCE(nc.evidencias_calificadas, 0),
+                  (SELECT COUNT(*) FROM evidencia e WHERE e.id_condicionFK = c.id_condicion),
+                  nc.nota_condicion, nc.grado_cumplimiento
+           FROM condicion c
+           LEFT JOIN v_nota_condicion nc
+                  ON nc.id_condicion = c.id_condicion AND nc.id_autoevaluacionFK = %s
+           ORDER BY c.numero_condicion""",
+        (id_auto,)
+    )
+    condiciones = cursor.fetchall()
+
+    print(f"\n===== NOTAS: {autoevaluaciones.etiqueta(numero, nombre)}  ({ETIQUETAS_ESTADO.get(estado, estado)}) =====")
+    for c in condiciones:
+        # c[0]=id c[1]=número c[2]=nombre c[3]=ponderación c[4]=evidencias calificadas
+        # c[5]=evidencias total c[6]=nota c[7]=nivel
+        if c[6] is None:
+            nota = "sin calificar"
+        else:
+            nota = f"{c[6]:.2f}  {c[7]}"
+        print(f"  ({c[1]}) {c[2]}  [{c[3]:.0f}%]")
+        print(f"        evidencias calificadas {c[4]}/{c[5]}  →  {nota}")
+    print(f"\n  {_resumen_nota(id_auto)}")
+
+    # Detalle opcional de una condición
+    while True:
+        texto = input("\nNúmero de condición para ver su detalle (Enter = salir): ").strip()
+        if not texto:
+            break
+        elegida = next((c for c in condiciones if str(c[1]) == texto), None)
+        if elegida is None:
+            print("  Escribe el número de una condición de la lista (1 al 9).")
+            continue
+        _detalle_condicion(id_auto, elegida)
+    return
+
+
+def _detalle_condicion(id_auto, condicion):
+    # Cada evidencia de la condición: cuántos roles la calificaron (barrita) y su nota.
+    cursor.execute(
+        """SELECT e.codigo_evidencia, e.nombre_evidencia,
+                  ne.roles_que_calificaron,
+                  (SELECT COUNT(*) FROM evidencia_rol er WHERE er.id_evidenciaFK = e.id_evidencia),
+                  ne.nota_evidencia, ne.grado_cumplimiento
+           FROM evidencia e
+           LEFT JOIN v_nota_evidencia ne
+                  ON ne.id_evidenciaFK = e.id_evidencia AND ne.id_autoevaluacionFK = %s
+           WHERE e.id_condicionFK = %s
+           ORDER BY e.orden_evidencia""",
+        (id_auto, condicion[0])
+    )
+    print(f"\n--- Condición ({condicion[1]}) {condicion[2]} ---")
+    for e in cursor.fetchall():
+        # e[0]=código e[1]=nombre e[2]=roles que calificaron e[3]=roles esperados e[4]=nota e[5]=nivel
+        calificaron = int(e[2] or 0)
+        barra = ui.barra_progreso(calificaron, e[3], ancho=8)
+        resultado = f"{e[4]:.2f}  {e[5]}" if e[4] is not None else "sin calificar"
+        print(f"  [{e[0]}] {e[1]}")
+        print(f"        roles que calificaron {barra}  →  {resultado}")
 
 
 def _crear_para_registro(id_registro, ya_confirmado=False):

@@ -4,7 +4,7 @@
 import calidad.registros as registros
 import calidad.evidencias as evidencias
 import calidad.asignaciones as asignaciones
-# Submenú: ver, crear, cerrar, renombrar y ajustar fechas de autoevaluaciones
+# Submenú: ver, notas, crear, cerrar, renombrar y ajustar fechas de autoevaluaciones
 import calidad.gestion_autoevaluaciones as gestion_autoevaluaciones
 from utils import ui
 
@@ -17,7 +17,7 @@ def menu(usuario):
 ===== MENÚ ASEGURAMIENTO DE LA CALIDAD =====
   1 - Agregar Registro Calificado (automático)
   2 - Consultar Registro Calificado
-  3 - Autoevaluaciones (ver, crear, cerrar, nombre, fechas)
+  3 - Autoevaluaciones (ver, notas, crear, cerrar, nombre, fechas)
   4 - Subir evidencias
   5 - Ver evidencias documentales
   6 - Asignar evidencia a un usuario
@@ -50,4 +50,4 @@ def menu(usuario):
             print("Hasta pronto")
             break
         else:
-            print("Opción no válida")  
+            print("Opción no válida") 
