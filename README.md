@@ -100,3 +100,5 @@ falta lo de autoevaluacion , crearla .,
 
 
 plan de mejoramiento si la nota esta por debajo de 4 , en evidencia , o condicion , 
+
+revisar si se aumentan los 2 roles que aparcen en el exel nuevos 
