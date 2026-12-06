@@ -80,7 +80,7 @@ La Dirección General puede actualizar el catálogo nacional subiendo un archivo
 - **Historial de Cargas:** Cada vez que se sube un Excel, se guarda un registro en la tabla `carga_programa` indicando quién lo subió, el nombre del archivo, la fecha y cuántos programas se insertaron o actualizaron.
 
 
-mirar la base de datos con relacion muchos a muchos , con las tablas de conducion , evidencias, y si es posible una tabla de mas que mire el evaluador por .,
+mirar la base de datos con relacion muchos a muchos , con las tablas de conducion , evidencias, y si es posible una tabla de mas que mire el evaluador por rol.,
 ademas se pienza automatizar el proeso , se eligen los roles en las evidencias , y cuando se registra el usuario con su rol , se coloca autamticamente el usuario al rol , por ende revisar bd 
 
 estos roles pueden estar en varios registros 
@@ -88,9 +88,15 @@ intructores
 egrasados 
 aprendices 
 
-cordinar califica su propio registro , depende (roles)
+cordinar califica su propio registro , depende veces (roles)
 
 los demas roles son para uno
 
 
 tener la escala de valoracion mela
+
+
+falta lo de autoevaluacion , crearla ., 
+
+
+plan de mejoramiento si la nota esta por debajo de 4 , en evidencia , o condicion , 
