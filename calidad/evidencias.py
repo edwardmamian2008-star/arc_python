@@ -1,5 +1,7 @@
 # ============================================================================
 # calidad/evidencias.py  ->  SUBIR Y VER EVIDENCIAS DOCUMENTALES
+# Al ver las evidencias documentales se muestra, para cada una, cuántos de sus roles ya
+# la calificaron (ej. 3/4) y cuáles faltan.
 # ============================================================================
 import datetime
 import config.conexion as conexion
@@ -80,19 +82,47 @@ def subir_evidencias(usuario):
         print("❌ Error al subir:", err)
 
 
+def _roles_pendientes(id_auto, id_evid):
+    # Los roles de una evidencia que TODAVÍA NO la han calificado completa, en el orden
+    # del Excel. Devuelve una lista de (nombre_rol, personas_asignadas, personas_que_calificaron).
+    # La regla es la misma de la vista v_nota_evidencia: un rol cuenta como "calificó"
+    # cuando tiene personas asignadas y TODAS ya calificaron.
+    # Los roles salen de la copia de esta autoevaluación (autoevaluacion_evidencia_rol).
+    cursor.execute(
+        """SELECT r.nombre_rol, COALESCE(v.asignados, 0), COALESCE(v.evaluadores, 0)
+           FROM autoevaluacion_evidencia_rol aer
+           INNER JOIN rol r ON r.id_rol = aer.id_rolFK
+           LEFT JOIN v_nota_rol_evidencia v
+                  ON v.id_autoevaluacionFK = aer.id_autoevaluacionFK
+                 AND v.id_evidenciaFK = aer.id_evidenciaFK
+                 AND v.id_rolFK = aer.id_rolFK
+           WHERE aer.id_autoevaluacionFK = %s AND aer.id_evidenciaFK = %s
+             AND NOT (COALESCE(v.asignados, 0) > 0 AND v.evaluadores = v.asignados)
+           ORDER BY aer.orden_rol""",
+        (id_auto, id_evid)
+    )
+    return cursor.fetchall()
+
+
 def ver_evidencias_documentales(usuario):
     # Muestra los últimos 30 documentos subidos en programas del centro del usuario
     # (más recientes primero).
     # Une evidencia_documental con evidencia y autoevaluacion para mostrar nombres, no solo ids.
+    # Además trae de la vista v_nota_evidencia cuántos roles ya calificaron la evidencia
+    # y cuántos se esperan (LEFT JOIN: si la autoevaluación no tiene copia de roles, no se muestra).
     cursor.execute(
         """SELECT ed.id_evidencia_documental, ed.nombre_documental, ed.tipo_archivo,
                   ed.fecha_documental, e.nombre_evidencia, a.nombre_autoevaluacion,
-                  a.numero_autoevaluacion
+                  a.numero_autoevaluacion, ed.id_evidenciaFK, ed.id_autoevaluacionFK,
+                  ne.roles_que_calificaron, ne.roles_esperados
            FROM evidencia_documental ed
            INNER JOIN evidencia e ON ed.id_evidenciaFK = e.id_evidencia
            INNER JOIN autoevaluacion a ON ed.id_autoevaluacionFK = a.id_autoevaluacion
            INNER JOIN registro_calificado rc ON a.id_registro_calificadoFK = rc.id_registro_calificado
            INNER JOIN programa p ON rc.id_programaFK = p.id_programa
+           LEFT JOIN v_nota_evidencia ne
+                  ON ne.id_evidenciaFK = ed.id_evidenciaFK
+                 AND ne.id_autoevaluacionFK = ed.id_autoevaluacionFK
            WHERE p.id_centro_formacionFK = %s
            ORDER BY ed.fecha_documental DESC
            LIMIT 30""",
@@ -104,11 +134,33 @@ def ver_evidencias_documentales(usuario):
         return
 
     print("\n===== EVIDENCIAS DOCUMENTALES (últimas 30) =====")
+    # Si una evidencia tiene varios documentos, sus roles pendientes se consultan una sola vez
+    pendientes_por_evidencia = {}
     for d in docs:
         # d[0]=id  d[1]=nombre archivo  d[2]=tipo  d[3]=fecha  d[4]=evidencia  d[5]=nombre autoevaluación  d[6]=número
+        # d[7]=id evidencia  d[8]=id autoevaluación  d[9]=roles que calificaron  d[10]=roles esperados
         print(f"  [{d[0]}] {d[1]} ({d[2]}) - {d[3]}")
         print(f"       Evidencia: {d[4]}")
         # Se muestra como "Autoevaluación N: nombre"
         print(f"       {autoevaluaciones.etiqueta(d[6], d[5])}")
+
+        # Roles que ya calificaron esta evidencia (ej. 3/4) y cuáles faltan
+        esperados = int(d[10] or 0)
+        if esperados > 0:
+            calificaron = int(d[9] or 0)
+            linea = f"       Roles que ya la calificaron: {ui.barra_progreso(calificaron, esperados, ancho=12)}"
+            if calificaron >= esperados:
+                linea += "  ✅ COMPLETA"
+            print(linea)
+            if calificaron < esperados:
+                clave = (d[8], d[7])
+                if clave not in pendientes_por_evidencia:
+                    pendientes_por_evidencia[clave] = _roles_pendientes(d[8], d[7])
+                # p[0]=rol  p[1]=personas asignadas  p[2]=personas que ya calificaron
+                faltan = [
+                    f"{p[0]} (sin asignar)" if p[1] == 0 else f"{p[0]} ({p[2]}/{p[1]} personas)"
+                    for p in pendientes_por_evidencia[clave]
+                ]
+                print(f"       Faltan: {', '.join(faltan)}")
         print("  -------------------------")
     ui.pausa()
