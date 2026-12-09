@@ -26,7 +26,7 @@ def main():
   2 - Iniciar sesión
   3 - Salir
 """)
-        # input() lee lo que escribe el usuario;
+       
         # strip() quita espacios sobrantes y lower() lo pasa a minúsculas,
         # así "Login", " LOGIN " y "login" valen lo mismo
         opcion = input("¿Qué quieres hacer?: ").strip().lower()

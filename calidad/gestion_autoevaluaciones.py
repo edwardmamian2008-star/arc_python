@@ -165,25 +165,23 @@ def ver_autoevaluaciones(usuario):
 
 def _resumen_nota(id_auto):
     # Una línea con la nota del programa en esta autoevaluación (vista v_nota_autoevaluacion).
-    # PARCIAL = todavía faltan evidencias por calificar o roles por calificar.
+    # La nota de cada evidencia solo existe cuando TODOS sus roles ya calificaron.
+    # La del programa pesa cada condición sobre el 100% total, por eso se marca PARCIAL
+    # hasta que todas las evidencias estén completas.
     cursor.execute(
         """SELECT nota_programa, porcentaje, grado_cumplimiento,
-                  evidencias_calificadas, evidencias_total
+                  evidencias_calificadas, evidencias_total, ponderacion_calificada
            FROM v_nota_autoevaluacion WHERE id_autoevaluacion = %s""",
         (id_auto,)
     )
     f = cursor.fetchone()
     if not f or f[0] is None:
-        return "Nota del programa: sin calificaciones todavía"
-    # Evidencias donde calificaron menos roles de los que se esperan (ej. 3 de 4)
-    cursor.execute(
-        """SELECT COUNT(*) FROM v_nota_evidencia
-           WHERE id_autoevaluacionFK = %s AND roles_que_calificaron < roles_esperados""",
-        (id_auto,)
-    )
-    con_roles_faltantes = cursor.fetchone()[0]
-    completa = f[3] >= f[4] and con_roles_faltantes == 0
-    estado = "COMPLETA" if completa else "PARCIAL"
+        return "Nota del programa: sin evidencias completas todavía (faltan roles por calificar)"
+    if f[3] >= f[4]:
+        estado = "COMPLETA"
+    else:
+        estado = (f"PARCIAL: {int(f[3])} de {int(f[4])} evidencias completas, "
+                  f"condiciones con nota = {f[5]:.0f}% del 100%")
     return f"Nota del programa: {f[0]:.2f} / 5  ({f[1]:.0f}%) — {f[2]}  [{estado}]"
 
 
@@ -215,9 +213,11 @@ def ver_notas_autoevaluacion(usuario):
         # c[0]=id c[1]=número c[2]=nombre c[3]=ponderación c[4]=evidencias calificadas
         # c[5]=evidencias total c[6]=nota c[7]=nivel
         if c[6] is None:
-            nota = "sin calificar"
+            nota = "sin nota (ninguna evidencia con todos sus roles)"
         else:
             nota = f"{c[6]:.2f}  {c[7]}"
+            if c[4] < c[5]:
+                nota += "  (parcial)"
         print(f"  ({c[1]}) {c[2]}  [{c[3]:.0f}%]")
         print(f"        evidencias calificadas {c[4]}/{c[5]}  →  {nota}")
     print(f"\n  {_resumen_nota(id_auto)}")
@@ -236,11 +236,13 @@ def ver_notas_autoevaluacion(usuario):
 
 
 def _detalle_condicion(id_auto, condicion):
-    # Cada evidencia de la condición: cuántos roles la calificaron (barrita) y su nota.
+    # Cada evidencia de la condición: cuántos roles ya calificaron (barrita) y su nota.
+    # La nota de la evidencia aparece SOLO cuando calificaron todos los roles esperados.
     cursor.execute(
         """SELECT e.codigo_evidencia, e.nombre_evidencia,
                   ne.roles_que_calificaron,
-                  (SELECT COUNT(*) FROM evidencia_rol er WHERE er.id_evidenciaFK = e.id_evidencia),
+                  COALESCE(ne.roles_esperados,
+                           (SELECT COUNT(*) FROM evidencia_rol er WHERE er.id_evidenciaFK = e.id_evidencia)),
                   ne.nota_evidencia, ne.grado_cumplimiento
            FROM evidencia e
            LEFT JOIN v_nota_evidencia ne
@@ -253,8 +255,12 @@ def _detalle_condicion(id_auto, condicion):
     for e in cursor.fetchall():
         # e[0]=código e[1]=nombre e[2]=roles que calificaron e[3]=roles esperados e[4]=nota e[5]=nivel
         calificaron = int(e[2] or 0)
-        barra = ui.barra_progreso(calificaron, e[3], ancho=8)
-        resultado = f"{e[4]:.2f}  {e[5]}" if e[4] is not None else "sin calificar"
+        esperados = int(e[3] or 0)
+        barra = ui.barra_progreso(calificaron, esperados, ancho=8)
+        if e[4] is not None:
+            resultado = f"{e[4]:.2f}  {e[5]}"
+        else:
+            resultado = f"sin nota todavía (faltan {max(esperados - calificaron, 0)} rol(es))"
         print(f"  [{e[0]}] {e[1]}")
         print(f"        roles que calificaron {barra}  →  {resultado}")
 
