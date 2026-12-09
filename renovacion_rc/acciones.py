@@ -13,6 +13,7 @@ from utils import ui
 import calidad.fechas as fechas
 from renovacion_rc.renovacion import Renovacion, REQUISITOS_RENOVACION
 
+
 connect = conexion.conectar()
 database = connect[0]
 
