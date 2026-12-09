@@ -1,6 +1,5 @@
 # ============================================================================
 # renovacion_rc/renovacion.py  ->  MODELO DE RENOVACIÓN DE REGISTRO CALIFICADO
-#
 # Habla con la base de datos. No imprime menús ni pide input (eso es acciones.py).
 # Patrón igual a usuarios/usuario.py: la clase Renovacion concentra el SQL.
 #
