@@ -8,10 +8,14 @@ import calidad.asignaciones as asignaciones
 import calidad.gestion_autoevaluaciones as gestion_autoevaluaciones
 # Panel del evaluador: Aseguramiento también califica las evidencias que le tocan
 import evaluador.evaluador as evaluador
+# Trámite de renovación de RC (paquete simulado + crear registro nuevo ligado)
+# Las ALERTAS (opción 7) no se tocan: solo avisan. El trámite es la opción 8.
+import renovacion_rc.acciones as renovacion_acciones
 from utils import ui
 
+
 def menu(usuario):
-    # Alertas de renovación al entrar
+    # Alertas de renovación al entrar (solo aviso; no se modificó esta lógica)
     registros.mostrar_alertas_renovacion(usuario)
 
     while True:
@@ -22,9 +26,9 @@ def menu(usuario):
   3 - Autoevaluaciones (ver, notas, crear, cerrar, nombre, fechas)
   4 - Subir evidencias
   5 - Ver evidencias documentales
-  6 - Asignar evidencia a un usuario
-  7 - Gestionar asignaciones
-  8 - Alertas de renovación
+  6 - Evaluadores (reparto, excepciones, historial)
+  7 - Alertas de renovación
+  8 - Renovación de Registro Calificado
   9 - Calificar mis evidencias (panel del evaluador)
   10 - Salir
 """)
@@ -35,22 +39,24 @@ def menu(usuario):
         elif opcion == "2":
             registros.consultar_registro_calificado(usuario)
         elif opcion == "3":
-            # "Ajustar fechas" ahora está dentro de este submenú
             gestion_autoevaluaciones.menu(usuario)
         elif opcion == "4":
             evidencias.subir_evidencias(usuario)
         elif opcion == "5":
             evidencias.ver_evidencias_documentales(usuario)
         elif opcion == "6":
-            asignaciones.asignar_evidencia_a_usuario(usuario)
-        elif opcion == "7":
+            # Unifica la antigua "Asignar" + "Gestionar asignaciones"
             asignaciones.gestionar_asignaciones(usuario)
-        elif opcion == "8":
+        elif opcion == "7":
+            # SOLO AVISA. No se cambió el comportamiento de las alertas.
             if registros.mostrar_alertas_renovacion(usuario) == 0:
                 print("\nNo tienes alertas de renovación pendientes.")
             ui.pausa()
+        elif opcion == "8":
+            # Trámite de renovación (checklist simulado + RC nuevo)
+            # Vive en renovacion_rc/ (modelo + acciones), no dentro de registros.py
+            renovacion_acciones.Acciones().menu(usuario)
         elif opcion == "9":
-            # Abre el mismo panel que ven los demás roles: sus evidencias asignadas
             evaluador.menu(usuario)
         elif opcion == "10":
             print("Hasta pronto")
