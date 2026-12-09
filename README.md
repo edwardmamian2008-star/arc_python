@@ -127,3 +127,9 @@ carga_evaluadores(id_auto)Lista qué le tocó a cada persona (cuántas asignadas
 
 
 queda pendiente lo de registro general , 
+
+
+
+
+
+Hoy se desarrolló el módulo de Renovación del Registro Calificado, que permite a Aseguramiento consultar los registros próximos a vencer o vencidos y simular su proceso de renovación. Se agregó la opción ocho al menú de Calidad, donde se puede realizar un checklist de cuatro requisitos, ingresar el nuevo código y la fecha de inicio para crear un registro nuevo vinculado al anterior, con una vigencia de siete años, y consultar el historial de renovaciones. El código se organizó siguiendo la estructura de modelo, acciones y menú utilizada en el módulo de usuarios. Se mantuvieron sin cambios las alertas de la opción siete y las autoevaluaciones. En conclusión, el sistema ahora permite simular el trámite de renovación y generar un nuevo Registro Calificado.
